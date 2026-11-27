@@ -62,6 +62,9 @@ Left-click an icon to use the item. For weapon oils and stones, left-click is th
 | `/rcons reset` | Put the bar back in the middle of the screen |
 | `/rcons minimap` | Show or hide the minimap button |
 | `/rcons spec` | Which talent tree the addon found for you, and how |
+| `/rcons help` | The list of commands in the chat window, with what each is set to now |
+
+`/raidconsumes` works in place of `/rcons`.
 
 ## Good to know
 
