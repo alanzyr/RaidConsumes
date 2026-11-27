@@ -1,0 +1,3 @@
+# Left out of the ZIP that GitHub builds (Code > Download ZIP): the pictures are only for the README on the site.
+/images export-ignore
+/.gitattributes export-ignore
