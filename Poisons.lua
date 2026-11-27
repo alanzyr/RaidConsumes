@@ -284,14 +284,9 @@ local function makeButton()
       if self.state[hand.key] == 'missing' then GameTooltip:AddLine('No poison on your ' .. hand.name:lower() .. ' weapon', 1, 0.3, 0.3) end
     end
     GameTooltip:AddLine('The list above: pick another poison.', 0.6, 0.6, 0.6)
-    GameTooltip:AddLine('Shift-drag: move the bar', 0.6, 0.6, 0.6)
     GameTooltip:Show()
   end)
   b:SetScript('OnLeave', function() if GameTooltip then GameTooltip:Hide() end end)
-  -- it is part of the bar: dragging it moves the bar
-  b:RegisterForDrag('LeftButton')
-  b:SetScript('OnDragStart', function() RC.dragStart() end)
-  b:SetScript('OnDragStop', function() RC.dragStop() end)
   return b
 end
 

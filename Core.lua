@@ -11,7 +11,7 @@
 local ADDON, RC = ...
 
 local SIZE, GAP = 36, 4
-local DEFAULTS = { when = 'instance', carriedOnly = false, perRow = 12, scale = 1, timerWarn = 5, hideInCombat = false }
+local DEFAULTS = { when = 'instance', carriedOnly = false, perRow = 12, scale = 1, timerWarn = 5, hideInCombat = false, locked = true }
 local bar, shell
 local buttons = {}
 local pending = false      -- the layout has to be redone when combat ends
@@ -100,7 +100,7 @@ local function onBar(item) return RC.kindOn(item.key) and RC.allowed(item) and n
 
 -- Is this a place where the whole bar belongs?
 local function wantShown()
-  if forced or RC.preview or RC.db.when == 'always' then return true end
+  if forced or RC.preview or RC.db.locked == false or RC.db.when == 'always' then return true end   -- unlocked: there to be moved
   if RC.db.when == 'group' then return IsInRaid ~= nil and IsInRaid() and true or false end
   if not IsInInstance then return false end
   local ok, inside, kind = pcall(IsInInstance)
@@ -277,6 +277,7 @@ local function layout()
   bar:SetScale(tonumber(RC.db.scale) or 1)
   bar.note:SetShown(not here and shown > 0)                         -- the line above the icons: these are reminders
   bar:SetShown(shown > 0)
+  bar.mover:SetShown(RC.db.locked == false)
 end
 
 RC.layout = function() layout() end
@@ -299,9 +300,11 @@ local function place()
   else bar:SetPoint('CENTER', UIParent, 'CENTER', 0, -180) end
 end
 
--- Shift-drag on any icon of the bar moves the bar, and the place is saved.
+-- Moving the bar. A click on an icon uses the item, also a click that turns into a drag, so the icons themselves are
+-- not what you drag. While the bar is unlocked a frame lies over it (the mover) that takes the mouse: dragging it moves
+-- the bar, and no click gets through to the icons. Locked, the mover is gone and the bar stays where it is.
 function RC.dragStart()
-  if bar and IsShiftKeyDown and IsShiftKeyDown() and not inCombat() then bar.moving = true; bar:StartMoving() end
+  if bar and RC.db.locked == false and not inCombat() then bar.moving = true; bar:StartMoving() end
 end
 function RC.dragStop()
   if not (bar and bar.moving) then return end
@@ -310,6 +313,36 @@ function RC.dragStop()
   local p, _, rp, x, y = bar:GetPoint(1)
   RC.db.pos = { p, rp, x, y }
   layout()                                                           -- the weapon button follows the bar
+end
+-- Lock the bar or unlock it. Locking works in combat too: the mover is no clickable button.
+function RC.setLocked(locked)
+  RC.db.locked = locked and true or false
+  if bar and RC.db.locked then RC.dragStop(); bar.mover:Hide() end
+  layout()
+  if RC.syncSettings then RC.syncSettings() end
+end
+
+local function makeMover()
+  local m = CreateFrame('Frame', 'RaidConsumesMover', bar)
+  m:SetPoint('TOPLEFT', bar, 'TOPLEFT', -4, 4)
+  m:SetPoint('BOTTOMRIGHT', bar, 'BOTTOMRIGHT', 4, -4)
+  m:SetFrameStrata('HIGH')                                           -- over the icons, which are MEDIUM
+  m:EnableMouse(true)
+  m:RegisterForDrag('LeftButton')
+  m.fill = m:CreateTexture(nil, 'BACKGROUND')
+  m.fill:SetAllPoints(m)
+  m.fill:SetColorTexture(0.1, 0.8, 0.3, 0.35)
+  m.text = m:CreateFontString(nil, 'OVERLAY', 'GameFontNormal')
+  m.text:SetPoint('BOTTOM', m, 'TOP', 0, 4)
+  m.text:SetText('Unlocked - drag to move, right-click to lock')
+  m.text:SetTextColor(0.4, 1, 0.5)
+  local font = m.text.GetFont and m.text:GetFont()
+  m.text:SetFont(type(font) == 'string' and font or STANDARD_TEXT_FONT or 'Fonts\\FRIZQT__.TTF', 13, 'OUTLINE')
+  m:SetScript('OnDragStart', function() RC.dragStart() end)
+  m:SetScript('OnDragStop', function() RC.dragStop() end)
+  m:SetScript('OnMouseUp', function(_, mouse) if mouse == 'RightButton' then RC.setLocked(true) end end)
+  m:Hide()
+  return m
 end
 
 local function makeButton(i, item)
@@ -354,13 +387,9 @@ local function makeButton(i, item)
       end
     end
     if self.item.hand then GameTooltip:AddLine('Left-click: main hand. Right-click: off hand.', 0.6, 0.6, 0.6) end
-    GameTooltip:AddLine('Shift-drag: move the bar', 0.6, 0.6, 0.6)
     GameTooltip:Show()
   end)
   b:SetScript('OnLeave', function() if GameTooltip then GameTooltip:Hide() end end)
-  b:RegisterForDrag('LeftButton')
-  b:SetScript('OnDragStart', function() RC.dragStart() end)
-  b:SetScript('OnDragStop', function() RC.dragStop() end)
   return b
 end
 
@@ -385,6 +414,7 @@ local function create()
   bar.note:SetShadowColor(0, 0, 0, 1)
   bar.note:SetShadowOffset(1, -1)
   bar.note:Hide()
+  bar.mover = makeMover()
   bar:Hide()
   place()
   -- one button for every kind there is, also those that are off: buttons cannot be made in combat
@@ -403,7 +433,8 @@ local function help()
   say('/rcons row <number> - icons per row (now: ' .. RC.db.perRow .. ')')
   say('/rcons scale <number> - size of the bar, 1 is normal (now: ' .. RC.db.scale .. ')')
   say('/rcons combat - hide the bar while you are in combat, or keep it (now: ' .. (RC.db.hideInCombat and 'hidden' or 'kept') .. ')')
-  say('/rcons reset - back to the middle of the screen. Shift-drag an icon to move the bar.')
+  say('/rcons lock - lock the bar where it is, or unlock it to drag it (now: ' .. (RC.db.locked and 'locked' or 'unlocked') .. ')')
+  say('/rcons reset - back to the middle of the screen')
   say('Rogues: the weapon button on the bar has the Poisons tab in the settings window. Shamans: the Imbue tab.')
 end
 
@@ -417,6 +448,12 @@ local function command(msg)
     return layout()
   end
   if cmd == 'minimap' then RC.db.minimap = RC.db.minimap == false; return RC.updateMinimapButton() end
+  if cmd == 'lock' or cmd == 'unlock' then
+    local lock = cmd == 'lock' and not RC.db.locked                  -- /rcons lock goes back and forth, /rcons unlock unlocks
+    if inCombat() and not lock then return say('Not in combat: the bar cannot be moved then.') end
+    RC.setLocked(lock)
+    return say(RC.db.locked and 'The bar is locked.' or 'The bar is unlocked: drag it where you want it, then right-click it or type /rcons lock.')
+  end
   if inCombat() then return say('Not in combat: the game does not let the bar be changed then.') end
   if cmd == '' or cmd == 'show' or cmd == 'hide' then
     forced = not forced
@@ -479,7 +516,7 @@ events:SetScript('OnEvent', function(self, event, name)
     RC.updateSpec()
     create()
     for _, e in ipairs({ 'PLAYER_ENTERING_WORLD', 'ZONE_CHANGED_NEW_AREA', 'GROUP_ROSTER_UPDATE', 'BAG_UPDATE_DELAYED',
-      'BAG_UPDATE_COOLDOWN', 'GET_ITEM_INFO_RECEIVED', 'PLAYER_REGEN_ENABLED', 'SKILL_LINES_CHANGED', 'UNIT_AURA',
+      'BAG_UPDATE_COOLDOWN', 'GET_ITEM_INFO_RECEIVED', 'PLAYER_REGEN_ENABLED', 'PLAYER_REGEN_DISABLED', 'SKILL_LINES_CHANGED', 'UNIT_AURA',
       'CHARACTER_POINTS_CHANGED', 'PLAYER_TALENT_UPDATE', 'ACTIVE_TALENT_GROUP_CHANGED', 'TRAIT_CONFIG_UPDATED', 'SPELLS_CHANGED' }) do pcall(self.RegisterEvent, self, e) end
     SLASH_RAIDCONSUMES1, SLASH_RAIDCONSUMES2 = '/rcons', '/raidconsumes'
     SlashCmdList.RAIDCONSUMES = command
@@ -488,6 +525,9 @@ events:SetScript('OnEvent', function(self, event, name)
     if name == 'player' and bar then timers() end                    -- your buffs changed
   elseif event == 'BAG_UPDATE_COOLDOWN' or event == 'GET_ITEM_INFO_RECEIVED' then
     if bar then refresh(); if RC.poisonRefresh then RC.poisonRefresh() end; if RC.imbueRefresh then RC.imbueRefresh() end end
+  elseif event == 'PLAYER_REGEN_DISABLED' then
+    -- combat begins with the bar unlocked: the mover steps aside so that the icons can be clicked, and comes back after
+    if bar and RC.db.locked == false then RC.dragStop(); bar.mover:Hide(); pending = true end
   elseif event == 'PLAYER_REGEN_ENABLED' then
     if pending or (RC.poisonPending and RC.poisonPending()) or (RC.imbuePending and RC.imbuePending()) then layout() end
   elseif TALENT_EVENTS[event] then

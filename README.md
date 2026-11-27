@@ -50,7 +50,9 @@ Settings holds the size of the bar, the icons per row and the reminders. Consuma
 
 *Screenshots from the game, taken on a paladin: the line at the bottom of the last two says that this character does not get that button.*
 
-Left-click an icon to use the item. For weapon oils and stones, left-click is the main hand and right-click the off hand. Shift-drag any icon to move the bar.
+Left-click an icon to use the item. For weapon oils and stones, left-click is the main hand and right-click the off hand.
+
+The bar is locked in place. To move it, untick "Lock the bar" on the Settings tab or type `/rcons lock`. A green cover then lies over the bar: drag it where you want the bar, and right-click it to lock the bar again.
 
 | Command | What it does |
 | --- | --- |
@@ -61,6 +63,7 @@ Left-click an icon to use the item. For weapon oils and stones, left-click is th
 | `/rcons row <number>` | Icons per row |
 | `/rcons scale <number>` | Size of the bar, 1 is normal |
 | `/rcons combat` | Hide the bar while you are in combat, or keep it |
+| `/rcons lock` | Lock the bar where it is, or unlock it to drag it |
 | `/rcons reset` | Put the bar back in the middle of the screen |
 | `/rcons minimap` | Show or hide the minimap button |
 | `/rcons spec` | Which talent tree the addon found for you, and how |

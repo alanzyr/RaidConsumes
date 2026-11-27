@@ -172,14 +172,9 @@ function RC.createImbue()
     elseif self.state == 'empty' then GameTooltip:AddLine('No weapon in your main hand', 0.6, 0.6, 0.6) end
     GameTooltip:AddLine('Click: cast it on your main hand.', 0.6, 0.6, 0.6)
     GameTooltip:AddLine('Another imbue: the Imbue tab of the settings.', 0.6, 0.6, 0.6)
-    GameTooltip:AddLine('Shift-drag: move the bar', 0.6, 0.6, 0.6)
     GameTooltip:Show()
   end)
   b:SetScript('OnLeave', function() if GameTooltip then GameTooltip:Hide() end end)
-  -- it is part of the bar: dragging it moves the bar
-  b:RegisterForDrag('LeftButton')
-  b:SetScript('OnDragStart', function() RC.dragStart() end)
-  b:SetScript('OnDragStop', function() RC.dragStop() end)
 
   -- the time left counts down by itself
   frame.since = 0

@@ -67,6 +67,7 @@ local function sync()
   RC.ui.rowLabel:SetText('Icons per row: ' .. perRow)
   RC.ui.timerWarn:SetText(tostring(RC.db.timerWarn))
   RC.ui.hideCombat:SetChecked(RC.db.hideInCombat == true)
+  RC.ui.lock:SetChecked(RC.db.locked ~= false)
   for i = 1, #RC.CATS do
     local cat, row = RC.CATS[i], RC.ui.rows[RC.CATS[i].key]
     row.check:SetChecked(RC.db.low[cat.key].on)
@@ -204,6 +205,16 @@ local function buildSettings(page)
   hideText:SetPoint('LEFT', hide, 'RIGHT', 4, 0)
   hideText:SetText('Hide the bar in combat')
   RC.ui.hideCombat = hide
+
+  -- locked: the bar stays put. Unticked: a green cover lies over the bar, to drag it by
+  local lock = CreateFrame('CheckButton', nil, page, 'UICheckButtonTemplate')
+  lock:SetSize(24, 24)
+  lock:SetPoint('TOPLEFT', page, 'TOPLEFT', 16, -358)
+  lock:SetScript('OnClick', function(self) RC.setLocked(self:GetChecked() and true or false) end)
+  local lockText = page:CreateFontString(nil, 'OVERLAY', 'GameFontHighlight')
+  lockText:SetPoint('LEFT', lock, 'RIGHT', 4, 0)
+  lockText:SetText('Lock the bar (untick to drag it)')
+  RC.ui.lock = lock
 
   local note = page:CreateFontString(nil, 'OVERLAY', 'GameFontDisableSmall')
   note:SetPoint('BOTTOMLEFT', page, 'BOTTOMLEFT', 18, 18)
