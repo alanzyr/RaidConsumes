@@ -39,7 +39,11 @@ Click the minimap button, or type `/rcons settings`, for the settings window. It
 | --- | --- |
 | ![The Settings tab: size of the bar, icons per row and the reminders](images/settings.png) | ![The Consumables tab: every kind with its items, how many you carry and a tick box](images/consumables.png) |
 
-*Screenshots from the game.*
+| Poisons (rogues) | Imbue (shamans) |
+| --- | --- |
+| ![The Poisons tab: the poison of each hand](images/poisons.png) | ![The Imbue tab: the weapon imbue the button casts](images/imbue.png) |
+
+*Screenshots from the game, taken on a paladin: the line at the bottom of the last two says that this character does not get that button.*
 
 Left-click an icon to use the item. For weapon oils and stones, left-click is the main hand and right-click the off hand. Shift-drag any icon to move the bar.
 
