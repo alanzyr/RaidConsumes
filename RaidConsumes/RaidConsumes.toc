@@ -2,7 +2,7 @@
 ## Title: Raid Consumes
 ## Notes: A bar with the raid consumables of your class and how many you carry. Click an icon to use it. Shown in raids, and outside them as a reminder of what runs low. Type /rcons
 ## Author: alanzyr
-## Version: 0.15.0
+## Version: 0.16.0
 ## SavedVariables: RaidConsumesDB
 ## SavedVariablesPerCharacter: RaidConsumesCharDB
 ## IconTexture: Interface\Icons\INV_Potion_41

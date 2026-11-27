@@ -8,6 +8,7 @@ The bar is shown in raids. Outside raids it stays out of the way, unless you ask
 
 - **One icon per kind of consumable.** All flasks share one icon, all food shares one, Dark Rune and Demonic Rune share one, and so on. The number on the icon is everything you carry of that kind, and a click uses the first one in the list that you have. The tooltip shows the number of each.
 - **Every class.** Each class starts out with its own list, and the list follows your talent tree when the addon can tell which one you are in. You can tick any kind on or off per character.
+- **Timers.** Each icon shows how long the buff of that consumable still lasts on you. The time turns orange when it is running out (under 5 minutes, or the number you set) and red in the last minute.
 - **Reminders.** Per group (flasks, elixirs, food, potions, other) you set a number. Outside raids the bar then shows only the icons that are down to that number or fewer, under the line "Running low - time to restock".
 - **Rogues** get one poison button on the bar: left-click the main hand, right-click the off hand, with the time left on each weapon. Hold the mouse over it for a list of poisons.
 - **Shamans** get an imbue button on the bar that casts the weapon imbue you picked and shows the time left.

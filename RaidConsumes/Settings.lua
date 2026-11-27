@@ -65,6 +65,7 @@ local function sync()
   RC.ui.sliderLabel:SetText('Bar size: ' .. percent(scale) .. '%')
   RC.ui.rowSlider:SetValue(perRow)
   RC.ui.rowLabel:SetText('Icons per row: ' .. perRow)
+  RC.ui.timerWarn:SetText(tostring(RC.db.timerWarn))
   for i = 1, #RC.CATS do
     local cat, row = RC.CATS[i], RC.ui.rows[RC.CATS[i].key]
     row.check:SetChecked(RC.db.low[cat.key].on)
@@ -167,9 +168,31 @@ local function buildSettings(page)
     tail:SetText('or fewer left')
     RC.ui.rows[cat.key] = { check = check, edit = edit }
   end
+  -- when the timers on the icons change colour
+  local lead = page:CreateFontString(nil, 'OVERLAY', 'GameFontHighlight')
+  lead:SetPoint('TOPLEFT', page, 'TOPLEFT', 18, -306)
+  lead:SetText('Buff timers turn orange under')
+  local warn = CreateFrame('EditBox', nil, page, 'InputBoxTemplate')
+  warn:SetSize(36, 20)
+  warn:SetPoint('LEFT', lead, 'RIGHT', 10, 0)
+  warn:SetAutoFocus(false)
+  warn:SetNumeric(true)
+  warn:SetMaxLetters(3)
+  warn:SetScript('OnTextChanged', function(self, byUser)
+    local n = tonumber(self:GetText())
+    if not byUser or not n or n == RC.db.timerWarn then return end
+    RC.db.timerWarn = n
+    RC.layout()
+  end)
+  warn:SetScript('OnEnterPressed', function(self) self:ClearFocus() end)
+  warn:SetScript('OnEscapePressed', function(self) self:SetText(tostring(RC.db.timerWarn)); self:ClearFocus() end)
+  local after = page:CreateFontString(nil, 'OVERLAY', 'GameFontHighlight')
+  after:SetPoint('LEFT', warn, 'RIGHT', 8, 0)
+  after:SetText('minutes, red in the last one')
+  RC.ui.timerWarn = warn
+
   local note = page:CreateFontString(nil, 'OVERLAY', 'GameFontDisableSmall')
   note:SetPoint('BOTTOMLEFT', page, 'BOTTOMLEFT', 18, 18)
-  note:SetText('The bar is shown while this window is open.')
 end
 
 -- the Consumables tab: every kind by group, each with a tick box and its number, and under it the items of that kind

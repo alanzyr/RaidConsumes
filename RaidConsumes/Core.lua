@@ -1,4 +1,5 @@
--- Raid Consumes: a bar of the consumables your class brings to a raid, with how many you carry. In a raid it shows all
+-- Raid Consumes: a bar of the consumables your class brings to a raid, with how many you carry and how long the buff
+-- of each still lasts. In a raid it shows all
 -- of them; anywhere else only the ones you asked to be reminded of when they run low. Left-click an icon to use the item.
 -- Which kinds of consumables are on the bar is chosen per character in the settings window.
 --
@@ -10,7 +11,7 @@
 local ADDON, RC = ...
 
 local SIZE, GAP = 36, 4
-local DEFAULTS = { when = 'instance', carriedOnly = false, perRow = 12, scale = 1 }
+local DEFAULTS = { when = 'instance', carriedOnly = false, perRow = 12, scale = 1, timerWarn = 5 }
 local bar
 local buttons = {}
 local pending = false      -- the layout has to be redone when combat ends
@@ -113,9 +114,85 @@ function RC.isLow(b)
   return low ~= nil and low.on and b.have <= (tonumber(low.at) or 0) or false
 end
 
+-- Timers: how long the buff of each consumable still lasts on you.
+-- auraEnds: for each buff on you, by spell id, the moment it runs out (on the game's clock, GetTime). It is read when
+-- your buffs change; between readings the timers count down by themselves, also in combat. If the game hides the
+-- buffs (as the Forever client may in combat) the last reading is kept.
+local auraEnds = {}
+local function readAuras()
+  local seen, hidden = {}, false
+  local function note(id, ends)
+    if isSecret(id) or isSecret(ends) then hidden = true
+    elseif type(id) == 'number' and type(ends) == 'number' then seen[id] = ends end
+  end
+  if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+    for i = 1, 80 do
+      local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, 'player', i, 'HELPFUL')
+      if not ok or type(aura) ~= 'table' then break end
+      note(aura.spellId, aura.expirationTime)
+    end
+  elseif UnitBuff then                                               -- the older way: name, icon, count, type, duration, end, ..., spell id
+    for i = 1, 80 do
+      local r = { pcall(UnitBuff, 'player', i) }
+      if not r[1] or r[2] == nil then break end
+      note(r[11], r[7])
+    end
+  else
+    return
+  end
+  if not hidden then auraEnds = seen end
+end
+
+local function timeText(seconds)
+  if seconds >= 6000 then return math.floor(seconds / 3600 + 0.5) .. 'h' end
+  if seconds >= 60 then return math.ceil(seconds / 60) .. 'm' end
+  return math.max(0, math.floor(seconds)) .. 's'
+end
+
+-- the timer of one icon: white, orange when it is running out, red in its last minute, nothing without the buff
+local function drawTimer(b)
+  local left = b.ends and b.ends - GetTime()
+  if not left or left <= 0 then b.ends = nil; return b.timer:SetText('') end
+  b.timer:SetText(timeText(left))
+  if left <= 60 then b.timer:SetTextColor(1, 0.3, 0.3)
+  elseif left <= (tonumber(RC.db.timerWarn) or 0) * 60 then b.timer:SetTextColor(1, 0.6, 0.1)
+  else b.timer:SetTextColor(1, 1, 1) end
+end
+
+-- read your buffs again and give every icon the end of its buff: allowed in combat
+local function timers()
+  readAuras()
+  for i = 1, #buttons do
+    local b = buttons[i]
+    local ends = nil
+    if onBar(b.item) then
+      for _, id in ipairs(b.item.buffs or {}) do
+        local e = auraEnds[id]
+        if e and e > 0 and (not ends or e > ends) then ends = e end
+      end
+      -- oils and stones are not a buff on you but on your weapon. Not for rogues and shamans: there the weapon also
+      -- holds a poison or an imbue, and the game does not say which of the two a time belongs to.
+      if b.item.key == 'oil' and RC.class ~= 'ROGUE' and RC.class ~= 'SHAMAN' and type(GetWeaponEnchantInfo) == 'function' then
+        local ok, has, left = pcall(GetWeaponEnchantInfo)
+        if ok and has and not isSecret(has) and type(left) == 'number' and not isSecret(left) then ends = GetTime() + left / 1000 end
+      end
+    end
+    b.ends = ends
+    drawTimer(b)
+  end
+end
+
+-- once a second: the timers count down
+local sinceTick = 0
+function RC.tick(elapsed)
+  sinceTick = sinceTick + (elapsed or 0)
+  if sinceTick < 1 then return end
+  sinceTick = 0
+  for i = 1, #buttons do if buttons[i].ends then drawTimer(buttons[i]) end end
+end
+
 -- counts, colours and cooldowns: allowed in combat
-local function refresh()
-  local cdOf = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
+local function refresh()  local cdOf = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
   for i = 1, #buttons do
     local b = buttons[i]
     if onBar(b.item) then
@@ -142,6 +219,7 @@ local function refresh()
       end
     end
   end
+  timers()
   if RC.afterRefresh then RC.afterRefresh() end                      -- the settings window shows numbers too
 end
 
@@ -241,6 +319,11 @@ local function makeButton(i, item)
   b.cd:SetAllPoints(b)
   b.count = b:CreateFontString(nil, 'OVERLAY', 'NumberFontNormal')
   b.count:SetPoint('BOTTOMRIGHT', b, 'BOTTOMRIGHT', -2, 2)
+  -- how long its buff still lasts: at the top of the icon, outlined so that it reads over any icon
+  b.timer = b:CreateFontString(nil, 'OVERLAY', 'GameFontNormalSmall')
+  b.timer:SetPoint('TOP', b, 'TOP', 0, -2)
+  local font = b.timer.GetFont and b.timer:GetFont()
+  b.timer:SetFont(type(font) == 'string' and font or STANDARD_TEXT_FONT or 'Fonts\\FRIZQT__.TTF', 11, 'OUTLINE')
   b:SetHighlightTexture('Interface\\Buttons\\ButtonHilight-Square', 'ADD')
 
   b:SetScript('OnEnter', function(self)
@@ -339,6 +422,7 @@ RC.command = command
 
 local TALENT_EVENTS = { CHARACTER_POINTS_CHANGED = true, PLAYER_TALENT_UPDATE = true, ACTIVE_TALENT_GROUP_CHANGED = true, TRAIT_CONFIG_UPDATED = true, SPELLS_CHANGED = true }
 local events = CreateFrame('Frame')
+events:SetScript('OnUpdate', function(_, elapsed) RC.tick(elapsed) end)
 events:RegisterEvent('ADDON_LOADED')
 events:RegisterEvent('PLAYER_LOGIN')
 events:SetScript('OnEvent', function(self, event, name)
@@ -371,11 +455,13 @@ events:SetScript('OnEvent', function(self, event, name)
     RC.updateSpec()
     create()
     for _, e in ipairs({ 'PLAYER_ENTERING_WORLD', 'ZONE_CHANGED_NEW_AREA', 'GROUP_ROSTER_UPDATE', 'BAG_UPDATE_DELAYED',
-      'BAG_UPDATE_COOLDOWN', 'GET_ITEM_INFO_RECEIVED', 'PLAYER_REGEN_ENABLED', 'SKILL_LINES_CHANGED',
+      'BAG_UPDATE_COOLDOWN', 'GET_ITEM_INFO_RECEIVED', 'PLAYER_REGEN_ENABLED', 'SKILL_LINES_CHANGED', 'UNIT_AURA',
       'CHARACTER_POINTS_CHANGED', 'PLAYER_TALENT_UPDATE', 'ACTIVE_TALENT_GROUP_CHANGED', 'TRAIT_CONFIG_UPDATED', 'SPELLS_CHANGED' }) do pcall(self.RegisterEvent, self, e) end
     SLASH_RAIDCONSUMES1, SLASH_RAIDCONSUMES2 = '/rcons', '/raidconsumes'
     SlashCmdList.RAIDCONSUMES = command
     layout()
+  elseif event == 'UNIT_AURA' then
+    if name == 'player' and bar then timers() end                    -- your buffs changed
   elseif event == 'BAG_UPDATE_COOLDOWN' or event == 'GET_ITEM_INFO_RECEIVED' then
     if bar then refresh(); if RC.poisonRefresh then RC.poisonRefresh() end; if RC.imbueRefresh then RC.imbueRefresh() end end
   elseif event == 'PLAYER_REGEN_ENABLED' then
