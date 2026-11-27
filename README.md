@@ -1,8 +1,8 @@
 # Raid Consumes
 
-An addon for World of Warcraft: Forever. It puts the consumables your class brings to a raid on one bar, shows how many of each you carry, and lets you use them with a click, also in combat.
+An addon for World of Warcraft: Forever. It puts the consumables your class brings to a raid on one bar, shows how many of each you carry, and lets you use them with a click, including in combat.
 
-The bar is shown in raids. Outside raids it stays out of the way, unless you ask it to remind you when something is running low.
+The bar is shown in raids. Outside raids it is hidden, unless you ask it to remind you when something is running low.
 
 ![The bar of a Retribution Paladin: one icon per kind of consumable, with the number carried and the time left of each buff](images/bar.png)
 
@@ -10,18 +10,23 @@ The bar is shown in raids. Outside raids it stays out of the way, unless you ask
 
 ## What it does
 
-- **One icon per kind of consumable.** All flasks share one icon, all food shares one, Dark Rune and Demonic Rune share one, and so on. The number on the icon is everything you carry of that kind, and a click uses the first one in the list that you have. The tooltip shows the number of each.
-- **Every class.** Each class starts out with its own list, and the list follows your talent tree when the addon can tell which one you are in. You can tick any kind on or off per character.
-- **Timers.** Each icon shows how long the buff of that consumable still lasts on you. The time turns orange when it is running out (under 5 minutes, or the number you set) and red in the last minute.
-- **Reminders.** Per group (flasks, elixirs, food, potions, other) you set a number. Outside raids the bar then shows only the icons that are down to that number or fewer, under the line "Running low - time to restock".
+Each kind of consumable has one icon. All flasks share one, all food shares one, and Dark Rune and Demonic Rune share one. The number on the icon is everything you carry of that kind, and a click uses the first one in the list that you have. The tooltip shows the number of each.
 
-  ![The reminder outside a raid](images/reminder.png)
+Every class starts out with its own list. The list follows your talent tree when the addon can tell which one you are in, and you can tick any kind on or off per character.
 
-  *A screenshot from the game: the reminder, with nearly everything at 0.*
+An icon also shows how long the buff of that consumable still lasts on you. The time turns orange when it is running out (under 5 minutes, or the number you set) and red in the last minute.
 
-- **Rogues** get one poison button on the bar: left-click the main hand, right-click the off hand, with the time left on each weapon. Hold the mouse over it for a list of poisons.
-- **Shamans** get an imbue button on the bar that casts the weapon imbue you picked and shows the time left.
-- **Goblin Sapper Charge** is only shown to characters with Engineering 205 or more.
+For reminders you set a number per group: flasks, elixirs, food, potions and other. Outside raids the bar then shows only the icons that are down to that number or fewer, under the line "Running low - time to restock".
+
+![The reminder outside a raid](images/reminder.png)
+
+*A screenshot from the game: the reminder, with nearly everything at 0.*
+
+Rogues get one poison button on the bar. Left-click puts poison on the main hand and right-click on the off hand, and the button shows the time left on each weapon. Hold the mouse over it for a list of poisons.
+
+Shamans get an imbue button on the bar that casts the weapon imbue you picked and shows the time left.
+
+Goblin Sapper Charge is only shown to characters with Engineering 205 or more.
 
 ## Install
 
@@ -29,11 +34,9 @@ Copy the folder `RaidConsumes` into `World of Warcraft\_forever_\Interface\AddOn
 
 ## Use
 
-Click the minimap button, or type `/rcons settings`, for the settings window. It has these tabs:
+Click the minimap button, or type `/rcons settings`, for the settings window. It has four tabs.
 
-- **Settings**: size of the bar, icons per row, and the reminders.
-- **Consumables**: every kind the addon knows, the items in it, how many you carry, and a tick box that puts the kind on the bar. The talent tree is chosen here too.
-- **Poisons** (rogues) and **Imbue** (shamans): the weapon buttons.
+Settings holds the size of the bar, the icons per row and the reminders. Consumables lists every kind the addon knows with the items in it, how many you carry, and a tick box that puts the kind on the bar; the talent tree is chosen there too. Poisons is for rogues and Imbue for shamans, and each sets up that class's weapon button.
 
 | Settings | Consumables |
 | --- | --- |
@@ -61,9 +64,11 @@ Left-click an icon to use the item. For weapon oils and stones, left-click is th
 
 ## Good to know
 
-- **In combat** the numbers, colours and cooldowns follow along, but the game does not let an addon show, hide or move clickable buttons then. Icons that appear, disappear or change item do so when combat ends.
-- **The lists per class and talent tree are a first guess.** Tick what you use on the Consumables tab.
-- **Early version.** The item lists come from data for WoW Forever and have not all been checked in the game. If an icon does nothing or shows the wrong item, please open an issue with the name of the item.
+In combat the numbers, colours and cooldowns keep updating, but the game does not let an addon show, hide or move clickable buttons then. Icons that appear, disappear or change item do so when combat ends.
+
+The lists per class and talent tree are a first guess. Tick what you use on the Consumables tab.
+
+This is an early version. The item lists come from data for WoW Forever and have not all been checked in the game. If an icon does nothing or shows the wrong item, please open an issue with the name of the item.
 
 ## Author
 
