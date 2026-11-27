@@ -487,6 +487,11 @@ local function build()  win = CreateFrame('Frame', 'RaidConsumesSettings', UIPar
     win:SetBackdrop({ bgFile = 'Interface\\DialogFrame\\UI-DialogBox-Background', edgeFile = 'Interface\\DialogFrame\\UI-DialogBox-Border',
       tile = true, tileSize = 32, edgeSize = 24, insets = { left = 6, right = 6, top = 6, bottom = 6 } })
   end
+  -- the game's dialog background lets the world shine through; a nearly solid plate under it keeps the text readable
+  win.plate = win:CreateTexture(nil, 'BACKGROUND', nil, -8)
+  win.plate:SetColorTexture(0.04, 0.04, 0.05, 0.94)
+  win.plate:SetPoint('TOPLEFT', win, 'TOPLEFT', 8, -8)
+  win.plate:SetPoint('BOTTOMRIGHT', win, 'BOTTOMRIGHT', -8, 8)
   win:EnableMouse(true)
   win:SetMovable(true)
   win:SetClampedToScreen(true)

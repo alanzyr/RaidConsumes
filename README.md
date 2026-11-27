@@ -35,6 +35,12 @@ Click the minimap button, or type `/rcons settings`, for the settings window. It
 - **Consumables**: every kind the addon knows, the items in it, how many you carry, and a tick box that puts the kind on the bar. The talent tree is chosen here too.
 - **Poisons** (rogues) and **Imbue** (shamans): the weapon buttons.
 
+| Settings | Consumables |
+| --- | --- |
+| ![The Settings tab: size of the bar, icons per row and the reminders](images/settings.png) | ![The Consumables tab: every kind with its items, how many you carry and a tick box](images/consumables.png) |
+
+*Screenshots from the game.*
+
 Left-click an icon to use the item. For weapon oils and stones, left-click is the main hand and right-click the off hand. Shift-drag any icon to move the bar.
 
 | Command | What it does |
