@@ -1,0 +1,8 @@
+# How the addon is packaged for CurseForge: the folder in the ZIP, and what stays out of it.
+package-as: RaidConsumes
+
+ignore:
+  - README.md
+  - images
+  - tools
+  - mockup

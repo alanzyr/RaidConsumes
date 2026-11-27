@@ -30,7 +30,9 @@ Goblin Sapper Charge is only shown to characters with Engineering 205 or more.
 
 ## Install
 
-Copy the folder `RaidConsumes` into `World of Warcraft\_forever_\Interface\AddOns` and restart the game.
+Install it from CurseForge.
+
+To install it by hand, download this repository as a ZIP, unpack it into `World of Warcraft\_forever_\Interface\AddOns`, rename the folder to `RaidConsumes` and restart the game.
 
 ## Use
 
