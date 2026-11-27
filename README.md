@@ -58,6 +58,7 @@ Left-click an icon to use the item. For weapon oils and stones, left-click is th
 | `/rcons when instance \| group \| always` | Where the bar is shown: inside a raid instance, in a raid group, or always |
 | `/rcons row <number>` | Icons per row |
 | `/rcons scale <number>` | Size of the bar, 1 is normal |
+| `/rcons combat` | Hide the bar while you are in combat, or keep it |
 | `/rcons reset` | Put the bar back in the middle of the screen |
 | `/rcons minimap` | Show or hide the minimap button |
 | `/rcons spec` | Which talent tree the addon found for you, and how |
@@ -65,6 +66,8 @@ Left-click an icon to use the item. For weapon oils and stones, left-click is th
 ## Good to know
 
 In combat the numbers, colours and cooldowns keep updating, but the game does not let an addon show, hide or move clickable buttons then. Icons that appear, disappear or change item do so when combat ends.
+
+If you do not use consumables in a fight, the Settings tab has a tick box that hides the bar while you are in combat.
 
 The lists per class and talent tree are a first guess. Tick what you use on the Consumables tab.
 

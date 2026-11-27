@@ -145,7 +145,7 @@ end
 -- called by the bar when it is made, at login
 function RC.createImbue()
   if frame then return end
-  frame = CreateFrame('Frame', 'RaidConsumesImbue', UIParent)
+  frame = CreateFrame('Frame', 'RaidConsumesImbue', RC.shell or UIParent)
   frame:SetFrameStrata('MEDIUM')
   frame:SetSize(SIZE, SIZE)
   frame:SetPoint('CENTER', UIParent, 'CENTER', 0, -180)              -- until the bar gives it its place

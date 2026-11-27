@@ -328,7 +328,7 @@ function RC.createPoisons()
     for j = 1, #RC.ITEMS do if RC.ITEMS[j].key == RC.POISON_KINDS[i] then kinds[#kinds + 1] = RC.ITEMS[j] end end
   end
   RC.poisonKinds = kinds
-  frame = CreateFrame('Frame', 'RaidConsumesPoisons', UIParent)
+  frame = CreateFrame('Frame', 'RaidConsumesPoisons', RC.shell or UIParent)
   frame:SetFrameStrata('MEDIUM')
   frame:SetSize(SIZE, SIZE)
   frame:SetPoint('CENTER', UIParent, 'CENTER', 0, -180)              -- until the bar gives it its place

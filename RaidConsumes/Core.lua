@@ -11,8 +11,8 @@
 local ADDON, RC = ...
 
 local SIZE, GAP = 36, 4
-local DEFAULTS = { when = 'instance', carriedOnly = false, perRow = 12, scale = 1, timerWarn = 5 }
-local bar
+local DEFAULTS = { when = 'instance', carriedOnly = false, perRow = 12, scale = 1, timerWarn = 5, hideInCombat = false }
+local bar, shell
 local buttons = {}
 local pending = false      -- the layout has to be redone when combat ends
 local forced = false       -- shown by hand with /rcons, wherever you are
@@ -223,6 +223,20 @@ local function refresh()  local cdOf = (C_Container and C_Container.GetItemCoold
   if RC.afterRefresh then RC.afterRefresh() end                      -- the settings window shows numbers too
 end
 
+-- The setting "hide the bar in combat": the game is told to hide the shell while you are in combat and show it again
+-- afterwards. That is the one way a bar of clickable buttons can disappear in combat. Set up out of combat only.
+local function combatHide()
+  local want = RC.db.hideInCombat == true
+  if not shell or shell.driven == want then return end
+  shell.driven = want
+  if want then
+    if RegisterStateDriver then RegisterStateDriver(shell, 'visibility', '[combat] hide; show') end
+  else
+    if UnregisterStateDriver then UnregisterStateDriver(shell, 'visibility') end
+    shell:Show()
+  end
+end
+
 -- which icons there are, where they sit, which item a click uses and whether the bar is shown: only out of combat
 local function layout()
   if not bar then return end
@@ -231,6 +245,7 @@ local function layout()
   if RC.imbueLayout then RC.imbueLayout() end                        -- and so does the shaman's imbue button
   if inCombat() then pending = true; return end
   pending = false
+  combatHide()
   local perRow = math.max(1, math.floor(tonumber(RC.db.perRow) or DEFAULTS.perRow))
   local shown, here = 0, wantShown()
   for i = 1, #buttons do
@@ -351,7 +366,12 @@ end
 
 local function create()
   if bar then return end
-  bar = CreateFrame('Frame', 'RaidConsumesBar', UIParent)
+  -- Everything the addon shows sits in one invisible frame the size of the screen. The game can hide that frame by
+  -- itself when combat starts (see combatHide), which an addon may not do to clickable buttons.
+  shell = CreateFrame('Frame', 'RaidConsumesShell', UIParent, 'SecureHandlerStateTemplate')
+  shell:SetAllPoints(UIParent)
+  RC.shell = shell
+  bar = CreateFrame('Frame', 'RaidConsumesBar', shell)
   bar:SetFrameStrata('MEDIUM')
   bar:SetMovable(true)
   bar:SetClampedToScreen(true)
@@ -382,6 +402,7 @@ local function help()
   say('/rcons when instance | group | always - inside a raid instance, in a raid group, or always (now: ' .. RC.db.when .. ')')
   say('/rcons row <number> - icons per row (now: ' .. RC.db.perRow .. ')')
   say('/rcons scale <number> - size of the bar, 1 is normal (now: ' .. RC.db.scale .. ')')
+  say('/rcons combat - hide the bar while you are in combat, or keep it (now: ' .. (RC.db.hideInCombat and 'hidden' or 'kept') .. ')')
   say('/rcons reset - back to the middle of the screen. Shift-drag an icon to move the bar.')
   say('Rogues: the weapon button on the bar has the Poisons tab in the settings window. Shamans: the Imbue tab.')
 end
@@ -410,6 +431,9 @@ local function command(msg)
     RC.db.perRow = math.floor(tonumber(arg))
   elseif cmd == 'scale' and tonumber(arg) and tonumber(arg) >= 0.5 and tonumber(arg) <= 3 then
     RC.db.scale = tonumber(arg)
+  elseif cmd == 'combat' then
+    RC.db.hideInCombat = not RC.db.hideInCombat
+    say(RC.db.hideInCombat and 'The bar is hidden while you are in combat.' or 'The bar stays in combat.')
   elseif cmd == 'reset' then
     RC.db.pos = nil
     place()
