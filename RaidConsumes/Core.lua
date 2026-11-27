@@ -1,0 +1,392 @@
+-- Raid Consumes: a bar of the consumables your class brings to a raid, with how many you carry. In a raid it shows all
+-- of them; anywhere else only the ones you asked to be reminded of when they run low. Left-click an icon to use the item.
+-- Which kinds of consumables are on the bar is chosen per character in the settings window.
+--
+-- The icons are the game's secure buttons, which is what lets a click use an item in combat. The price is that the game
+-- does not let an addon show, hide, move or re-aim such buttons in combat. So: counts, colours and cooldowns follow in
+-- combat, but which icons there are, where they sit and which item a click uses is only changed out of combat (and
+-- caught up when combat ends).
+-- The Forever client hides some values from addons in combat ("secret values"): a hidden count leaves the last one shown.
+local ADDON, RC = ...
+
+local SIZE, GAP = 36, 4
+local DEFAULTS = { when = 'instance', carriedOnly = false, perRow = 12, scale = 1 }
+local bar
+local buttons = {}
+local pending = false      -- the layout has to be redone when combat ends
+local forced = false       -- shown by hand with /rcons, wherever you are
+
+local function say(msg) if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage('|cffffd100Raid Consumes|r: ' .. msg) end end
+local function isSecret(v) return issecretvalue ~= nil and issecretvalue(v) or false end
+local function inCombat() return InCombatLockdown ~= nil and InCombatLockdown() or false end
+
+-- how many of the item are in your bags; nil when the game does not say
+local function itemCount(id)
+  local f = (C_Item and C_Item.GetItemCount) or GetItemCount
+  if type(f) ~= 'function' then return nil end
+  local ok, n = pcall(f, id)
+  if ok and type(n) == 'number' and not isSecret(n) then return n end
+  return nil
+end
+
+RC.itemCount = itemCount
+
+function RC.itemIcon(id)
+  local f = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+  if type(f) == 'function' then
+    local ok, t = pcall(f, id)
+    if ok and t and not isSecret(t) then return t end
+  end
+  return 'Interface\\Icons\\INV_Misc_QuestionMark'
+end
+
+-- Is this kind of consumable on the bar? Your own choice for this character, or else what your talent tree starts out
+-- with, or, when no tree is known, what your class does.
+function RC.kindOn(key)
+  local own = RC.char.kinds[key]
+  if own ~= nil then return own end
+  local spec = RC.activeSpec()
+  if spec then return spec.kinds[key] == true end
+  local class = RC.CLASS_KINDS[RC.class or '']
+  return class ~= nil and class[key] == true
+end
+
+-- Your skill in a profession: a number, 0 when you do not have it, nil when the game gives no way to ask.
+function RC.profRank(line, name)
+  local function number(v) return type(v) == 'number' and not isSecret(v) and v or nil end
+  if GetProfessions and GetProfessionInfo then                       -- the client of today: your two professions
+    local ok, first, second = pcall(GetProfessions)
+    if ok then
+      for i = 1, 2 do
+        local index = i == 1 and first or second
+        if index then
+          local got, pname, _, rank, _, _, _, pline = pcall(GetProfessionInfo, index)
+          if got and (pline == line or pname == name) then return number(rank) end
+        end
+      end
+      return 0
+    end
+  end
+  if GetNumSkillLines and GetSkillLineInfo then                      -- the Classic way: the lines of the skill window
+    local ok, count = pcall(GetNumSkillLines)
+    if ok and type(count) == 'number' then
+      for i = 1, count do
+        local got, sname, header, _, rank = pcall(GetSkillLineInfo, i)
+        if got and not header and sname == name then return number(rank) end
+      end
+      return 0
+    end
+  end
+  return nil
+end
+
+-- Can this character use this kind at all? A kind that takes a profession needs it, at the skill it asks for.
+-- When the game does not say what your professions are, nothing is held back.
+function RC.allowed(item)
+  if not item.prof then return true end
+  local rank = RC.profRank(item.prof.line, item.prof.name)
+  return rank == nil or rank >= item.prof.rank
+end
+-- Is this kind on the rogue's poison button instead? Then it has no icon of its own on the bar: one place for each poison.
+function RC.onPoisonButtons(item)
+  return RC.poisonButtonsOn ~= nil and RC.poisonButtonsOn() and RC.isPoison(item.key)
+end
+-- The rogue's poison button or the shaman's imbue button, when it has a cell on the bar now; or nil.
+local function weaponSlot(here)
+  return (RC.poisonSlot and RC.poisonSlot(here)) or (RC.imbueSlot and RC.imbueSlot(here)) or nil
+end
+local function onBar(item) return RC.kindOn(item.key) and RC.allowed(item) and not RC.onPoisonButtons(item) end
+
+-- Is this a place where the whole bar belongs?
+local function wantShown()
+  if forced or RC.preview or RC.db.when == 'always' then return true end
+  if RC.db.when == 'group' then return IsInRaid ~= nil and IsInRaid() and true or false end
+  if not IsInInstance then return false end
+  local ok, inside, kind = pcall(IsInInstance)
+  return ok and inside and kind == 'raid' or false
+end
+RC.wantShown = wantShown
+
+-- Does this icon need restocking, by the reminder of its group?
+function RC.isLow(b)
+  local low = RC.db.low[b.item.cat]
+  return low ~= nil and low.on and b.have <= (tonumber(low.at) or 0) or false
+end
+
+-- counts, colours and cooldowns: allowed in combat
+local function refresh()
+  local cdOf = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
+  for i = 1, #buttons do
+    local b = buttons[i]
+    if onBar(b.item) then
+      local total, known, first = 0, true, nil
+      for j = 1, #b.item.ids do
+        local n = itemCount(b.item.ids[j])
+        if n == nil then known = false; break end
+        b.each[j] = n
+        total = total + n
+        if n > 0 and not first then first = b.item.ids[j] end
+      end
+      if known then
+        b.have = total
+        b.want = first or b.item.ids[1]           -- the one a click should use: the first of them that you carry
+        b.count:SetText(tostring(total))
+        if total == 0 then b.count:SetTextColor(1, 0.3, 0.3) elseif RC.isLow(b) then b.count:SetTextColor(1, 0.6, 0.1) else b.count:SetTextColor(1, 1, 1) end
+        b.icon:SetDesaturated(total == 0)
+        b.icon:SetAlpha(total == 0 and 0.45 or 1)
+      end
+      b.icon:SetTexture(RC.itemIcon(b.want))
+      if type(cdOf) == 'function' then
+        local ok, start, duration = pcall(cdOf, b.id)
+        if ok and start ~= nil and duration ~= nil then pcall(b.cd.SetCooldown, b.cd, start, duration) end
+      end
+    end
+  end
+  if RC.afterRefresh then RC.afterRefresh() end                      -- the settings window shows numbers too
+end
+
+-- which icons there are, where they sit, which item a click uses and whether the bar is shown: only out of combat
+local function layout()
+  if not bar then return end
+  refresh()
+  if RC.poisonLayout then RC.poisonLayout() end                      -- the rogue's poison button follows the same events
+  if RC.imbueLayout then RC.imbueLayout() end                        -- and so does the shaman's imbue button
+  if inCombat() then pending = true; return end
+  pending = false
+  local perRow = math.max(1, math.floor(tonumber(RC.db.perRow) or DEFAULTS.perRow))
+  local shown, here = 0, wantShown()
+  for i = 1, #buttons do
+    local b = buttons[i]
+    local on = onBar(b.item)
+    if on and b.id ~= b.want then b.id = b.want; b:SetAttribute('item', 'item:' .. b.id) end
+    -- In a raid: every icon (or only what you carry). Anywhere else: only the reminders, the icons of a group with
+    -- its reminder on that are down to the given number or fewer.
+    local visible
+    if here then visible = not RC.db.carriedOnly or b.have > 0 else visible = RC.isLow(b) end
+    if on and visible then
+      b:ClearAllPoints()
+      b:SetPoint('TOPLEFT', bar, 'TOPLEFT', (shown % perRow) * (SIZE + GAP), -math.floor(shown / perRow) * (SIZE + GAP))
+      b:Show()
+      shown = shown + 1
+    else
+      b:Hide()
+    end
+    -- a rogue's poison button or a shaman's imbue button has the cell right after the icon for oils and stones
+    local slot = b.item.key == 'oil' and weaponSlot(here)
+    if slot then
+      slot:ClearAllPoints()
+      slot:SetPoint('TOPLEFT', bar, 'TOPLEFT', (shown % perRow) * (SIZE + GAP), -math.floor(shown / perRow) * (SIZE + GAP))
+      shown = shown + 1
+    end
+  end
+  local cols, rows = math.min(math.max(shown, 1), perRow), math.max(1, math.ceil(shown / perRow))
+  bar:SetSize(cols * (SIZE + GAP) - GAP, rows * (SIZE + GAP) - GAP)
+  bar:SetScale(tonumber(RC.db.scale) or 1)
+  bar.note:SetShown(not here and shown > 0)                         -- the line above the icons: these are reminders
+  bar:SetShown(shown > 0)
+end
+
+RC.layout = function() layout() end
+
+-- Put a kind of consumable on the bar or take it off, for this character.
+function RC.setKind(key, on)
+  RC.char.kinds[key] = on and true or false
+  layout()
+end
+-- Back to what your class starts out with.
+function RC.resetKinds()
+  RC.char.kinds = {}
+  layout()
+end
+
+local function place()
+  local p = RC.db.pos
+  bar:ClearAllPoints()
+  if type(p) == 'table' and p[1] then bar:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0)
+  else bar:SetPoint('CENTER', UIParent, 'CENTER', 0, -180) end
+end
+
+-- Shift-drag on any icon of the bar moves the bar, and the place is saved.
+function RC.dragStart()
+  if bar and IsShiftKeyDown and IsShiftKeyDown() and not inCombat() then bar.moving = true; bar:StartMoving() end
+end
+function RC.dragStop()
+  if not (bar and bar.moving) then return end
+  bar.moving = false
+  bar:StopMovingOrSizing()
+  local p, _, rp, x, y = bar:GetPoint(1)
+  RC.db.pos = { p, rp, x, y }
+  layout()                                                           -- the weapon button follows the bar
+end
+
+local function makeButton(i, item)
+  local b = CreateFrame('Button', 'RaidConsumesButton' .. i, bar, 'SecureActionButtonTemplate')
+  b.item, b.id, b.want, b.have, b.each = item, item.ids[1], item.ids[1], 0, {}
+  b:SetSize(SIZE, SIZE)
+  -- up and down both: the client picks the one its "cast on key down" setting asks for
+  b:RegisterForClicks('AnyUp', 'AnyDown')
+  b:SetAttribute('type1', 'item')                                    -- the left button; a right-click uses nothing...
+  b:SetAttribute('item', 'item:' .. b.id)
+  if item.hand then                                                  -- ...except on what goes on a weapon:
+    b:SetAttribute('type2', 'item')
+    b:SetAttribute('target-slot', 16)                                -- left-click the main hand,
+    b:SetAttribute('target-slot2', 17)                               -- right-click the off hand
+  end
+
+  local edge = b:CreateTexture(nil, 'BACKGROUND')
+  edge:SetColorTexture(0, 0, 0, 0.85); edge:SetPoint('TOPLEFT', b, 'TOPLEFT', -1, 1); edge:SetPoint('BOTTOMRIGHT', b, 'BOTTOMRIGHT', 1, -1)
+  b.icon = b:CreateTexture(nil, 'ARTWORK')
+  b.icon:SetAllPoints(b); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  b.cd = CreateFrame('Cooldown', nil, b, 'CooldownFrameTemplate')
+  b.cd:SetAllPoints(b)
+  b.count = b:CreateFontString(nil, 'OVERLAY', 'NumberFontNormal')
+  b.count:SetPoint('BOTTOMRIGHT', b, 'BOTTOMRIGHT', -2, 2)
+  b:SetHighlightTexture('Interface\\Buttons\\ButtonHilight-Square', 'ADD')
+
+  b:SetScript('OnEnter', function(self)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(self, 'ANCHOR_TOP')
+    if not (GameTooltip.SetItemByID and pcall(GameTooltip.SetItemByID, GameTooltip, self.id)) then GameTooltip:SetText(self.item.names[1], 1, 1, 1) end
+    if #self.item.ids > 1 then
+      GameTooltip:AddLine(' ')
+      GameTooltip:AddLine(self.item.label .. ', in your bags:', 1, 0.82, 0)
+      -- what you carry of this kind; all of them, at 0, when you carry none
+      for j = 1, #self.item.ids do
+        if (self.each[j] or 0) > 0 or self.have == 0 then GameTooltip:AddLine((self.each[j] or 0) .. ' x ' .. self.item.names[j], 1, 1, 1) end
+      end
+    end
+    if self.item.hand then GameTooltip:AddLine('Left-click: main hand. Right-click: off hand.', 0.6, 0.6, 0.6) end
+    GameTooltip:AddLine('Shift-drag: move the bar', 0.6, 0.6, 0.6)
+    GameTooltip:Show()
+  end)
+  b:SetScript('OnLeave', function() if GameTooltip then GameTooltip:Hide() end end)
+  b:RegisterForDrag('LeftButton')
+  b:SetScript('OnDragStart', function() RC.dragStart() end)
+  b:SetScript('OnDragStop', function() RC.dragStop() end)
+  return b
+end
+
+local function create()
+  if bar then return end
+  bar = CreateFrame('Frame', 'RaidConsumesBar', UIParent)
+  bar:SetFrameStrata('MEDIUM')
+  bar:SetMovable(true)
+  bar:SetClampedToScreen(true)
+  bar.note = bar:CreateFontString(nil, 'OVERLAY', 'GameFontNormal')
+  bar.note:SetPoint('BOTTOM', bar, 'TOP', 0, 6)
+  bar.note:SetText('Running low - time to restock')
+  bar.note:SetTextColor(1, 0.6, 0.1)
+  -- a black outline and a shadow, as on the game's own floating text: readable over any background without a box
+  local font = bar.note.GetFont and bar.note:GetFont()
+  bar.note:SetFont(type(font) == 'string' and font or STANDARD_TEXT_FONT or 'Fonts\\FRIZQT__.TTF', 16, 'OUTLINE')
+  bar.note:SetShadowColor(0, 0, 0, 1)
+  bar.note:SetShadowOffset(1, -1)
+  bar.note:Hide()
+  bar:Hide()
+  place()
+  -- one button for every kind there is, also those that are off: buttons cannot be made in combat
+  for i = 1, #RC.ITEMS do buttons[i] = makeButton(i, RC.ITEMS[i]) end
+  if RC.createPoisons then RC.createPoisons() end
+  if RC.createImbue then RC.createImbue() end
+end
+
+local function help()
+  say('/rcons settings - the settings window (also: click the minimap button)')
+  say('/rcons minimap - show or hide the minimap button')
+  say('/rcons spec - which talent tree the addon found for you, and how')
+  say('/rcons - show or hide the bar by hand, wherever you are')
+  say('/rcons all - every consumable, or only what you carry (now: ' .. (RC.db.carriedOnly and 'only what you carry' or 'every consumable') .. ')')
+  say('/rcons when instance | group | always - inside a raid instance, in a raid group, or always (now: ' .. RC.db.when .. ')')
+  say('/rcons row <number> - icons per row (now: ' .. RC.db.perRow .. ')')
+  say('/rcons scale <number> - size of the bar, 1 is normal (now: ' .. RC.db.scale .. ')')
+  say('/rcons reset - back to the middle of the screen. Shift-drag an icon to move the bar.')
+  say('Rogues: the weapon button on the bar has the Poisons tab in the settings window. Shamans: the Imbue tab.')
+end
+
+local function command(msg)
+  local cmd, arg = (msg or ''):lower():match('^%s*(%S*)%s*(.-)%s*$')
+  if cmd == 'help' or cmd == '?' then return help() end
+  if cmd == 'settings' or cmd == 'config' or cmd == 'options' then return RC.toggleSettings() end
+  if cmd == 'spec' or cmd == 'talents' then
+    RC.updateSpec()
+    for _, line in ipairs(RC.specReport()) do say(line) end
+    return layout()
+  end
+  if cmd == 'minimap' then RC.db.minimap = RC.db.minimap == false; return RC.updateMinimapButton() end
+  if inCombat() then return say('Not in combat: the game does not let the bar be changed then.') end
+  if cmd == '' or cmd == 'show' or cmd == 'hide' then
+    forced = not forced
+    say(forced and 'Shown. Type /rcons again to go back to raids only.' or 'Back to showing ' .. (RC.db.when == 'always' and 'always' or 'in raids only') .. '.')
+  elseif cmd == 'all' then
+    RC.db.carriedOnly = not RC.db.carriedOnly
+    say(RC.db.carriedOnly and 'Showing only what you carry.' or 'Showing every consumable, also those you do not carry.')
+  elseif cmd == 'when' and (arg == 'instance' or arg == 'group' or arg == 'always') then
+    RC.db.when = arg
+    say('Shown ' .. (arg == 'instance' and 'inside raid instances' or arg == 'group' and 'while you are in a raid group' or 'always') .. '.')
+  elseif cmd == 'row' and tonumber(arg) and tonumber(arg) >= 1 then
+    RC.db.perRow = math.floor(tonumber(arg))
+  elseif cmd == 'scale' and tonumber(arg) and tonumber(arg) >= 0.5 and tonumber(arg) <= 3 then
+    RC.db.scale = tonumber(arg)
+  elseif cmd == 'reset' then
+    RC.db.pos = nil
+    place()
+  else
+    return help()
+  end
+  layout()
+end
+RC.command = command
+
+local TALENT_EVENTS = { CHARACTER_POINTS_CHANGED = true, PLAYER_TALENT_UPDATE = true, ACTIVE_TALENT_GROUP_CHANGED = true, TRAIT_CONFIG_UPDATED = true, SPELLS_CHANGED = true }
+local events = CreateFrame('Frame')
+events:RegisterEvent('ADDON_LOADED')
+events:RegisterEvent('PLAYER_LOGIN')
+events:SetScript('OnEvent', function(self, event, name)
+  if event == 'ADDON_LOADED' then
+    if name ~= ADDON then return end
+    RaidConsumesDB = type(RaidConsumesDB) == 'table' and RaidConsumesDB or {}
+    RaidConsumesCharDB = type(RaidConsumesCharDB) == 'table' and RaidConsumesCharDB or {}
+    RC.db, RC.char = RaidConsumesDB, RaidConsumesCharDB
+    RC.db.all = nil                                                  -- the setting of version 0.1
+    for k, v in pairs(DEFAULTS) do if RC.db[k] == nil then RC.db[k] = v end end
+    if type(RC.db.low) ~= 'table' then RC.db.low = {} end
+    for i = 1, #RC.CATS do
+      local cat = RC.CATS[i]
+      local low = type(RC.db.low[cat.key]) == 'table' and RC.db.low[cat.key] or {}
+      low.on, low.at = low.on == true, tonumber(low.at) or cat.at
+      RC.db.low[cat.key] = low
+    end
+    if type(RC.char.kinds) ~= 'table' then RC.char.kinds = {} end
+    -- icons hidden with Ctrl-right-click in versions before 0.7 are kinds that are off now
+    if type(RC.db.hidden) == 'table' then
+      for key, off in pairs(RC.db.hidden) do if off and RC.char.kinds[key] == nil then RC.char.kinds[key] = false end end
+      RC.db.hidden = nil
+    end
+  elseif event == 'PLAYER_LOGIN' then
+    if not RC.db then return end
+    if UnitClass then
+      local ok, _, token = pcall(UnitClass, 'player')
+      if ok and type(token) == 'string' then RC.class = token end
+    end
+    RC.updateSpec()
+    create()
+    for _, e in ipairs({ 'PLAYER_ENTERING_WORLD', 'ZONE_CHANGED_NEW_AREA', 'GROUP_ROSTER_UPDATE', 'BAG_UPDATE_DELAYED',
+      'BAG_UPDATE_COOLDOWN', 'GET_ITEM_INFO_RECEIVED', 'PLAYER_REGEN_ENABLED', 'SKILL_LINES_CHANGED',
+      'CHARACTER_POINTS_CHANGED', 'PLAYER_TALENT_UPDATE', 'ACTIVE_TALENT_GROUP_CHANGED', 'TRAIT_CONFIG_UPDATED', 'SPELLS_CHANGED' }) do pcall(self.RegisterEvent, self, e) end
+    SLASH_RAIDCONSUMES1, SLASH_RAIDCONSUMES2 = '/rcons', '/raidconsumes'
+    SlashCmdList.RAIDCONSUMES = command
+    layout()
+  elseif event == 'BAG_UPDATE_COOLDOWN' or event == 'GET_ITEM_INFO_RECEIVED' then
+    if bar then refresh(); if RC.poisonRefresh then RC.poisonRefresh() end; if RC.imbueRefresh then RC.imbueRefresh() end end
+  elseif event == 'PLAYER_REGEN_ENABLED' then
+    if pending or (RC.poisonPending and RC.poisonPending()) or (RC.imbuePending and RC.imbuePending()) then layout() end
+  elseif TALENT_EVENTS[event] then
+    -- talents or spells changed: look again which tree you are in
+    if RC.updateSpec() then
+      layout()
+      if RC.syncSettings then RC.syncSettings() end
+    end
+  else
+    layout()
+  end
+end)
