@@ -106,8 +106,8 @@ end
 function RC.poisonSlot(here)
   if not frame or not RC.poisonButtonsOn() then return nil end
   if here then return frame end
-  local low = RC.db.low.other
-  if low and low.on and math.min(button.have.mh, button.have.oh) <= (tonumber(low.at) or 0) then return frame end
+  local low = RC.reminder('other')
+  if low and math.min(button.have.mh, button.have.oh) <= (tonumber(low.at) or 0) then return frame end
   return nil
 end
 

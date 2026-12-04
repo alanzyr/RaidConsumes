@@ -68,10 +68,17 @@ local function sync()
   RC.ui.timerWarn:SetText(tostring(RC.db.timerWarn))
   RC.ui.hideCombat:SetChecked(RC.db.hideInCombat == true)
   RC.ui.lock:SetChecked(RC.db.locked ~= false)
+  local remind = RC.db.remind ~= false
+  RC.ui.remind:SetChecked(remind)
   for i = 1, #RC.CATS do
     local cat, row = RC.CATS[i], RC.ui.rows[RC.CATS[i].key]
     row.check:SetChecked(RC.db.low[cat.key].on)
     row.edit:SetText(tostring(RC.db.low[cat.key].at))
+    -- with the tick box for all reminders off, the groups keep their own settings but are greyed out
+    row.check:SetEnabled(remind)
+    row.edit:SetEnabled(remind)
+    row.name:SetTextColor(remind and 1 or 0.5, remind and 1 or 0.5, remind and 1 or 0.5)
+    row.tail:SetTextColor(remind and 1 or 0.5, remind and 1 or 0.5, remind and 1 or 0.5)
   end
   for i = 1, #RC.ITEMS do
     local item, row = RC.ITEMS[i], RC.ui.kinds[RC.ITEMS[i].key]
@@ -136,14 +143,24 @@ local function buildSettings(page)
     function(v) return 'Icons per row: ' .. math.floor(v + 0.5) end,
     function(v) v = math.floor(v + 0.5); if v ~= RC.db.perRow then RC.db.perRow = v; RC.layout() end end)
 
+  -- one tick box over the reminders of all groups: off, nothing reminds, and the bar is seen in raids only
+  local all = CreateFrame('CheckButton', nil, page, 'UICheckButtonTemplate')
+  all:SetSize(24, 24)
+  all:SetPoint('TOPLEFT', page, 'TOPLEFT', 16, -140)
+  all:SetScript('OnClick', function(self)
+    RC.db.remind = self:GetChecked() and true or false
+    sync()
+    RC.layout()
+  end)
+  RC.ui.remind = all
   local head = page:CreateFontString(nil, 'OVERLAY', 'GameFontNormal')
-  head:SetPoint('TOPLEFT', page, 'TOPLEFT', 18, -146)
+  head:SetPoint('LEFT', all, 'RIGHT', 4, 0)
   head:SetText('Remind me outside raids when I am running low')
   for i = 1, #RC.CATS do
     local cat, y = RC.CATS[i], -140 - i * 26
     local check = CreateFrame('CheckButton', nil, page, 'UICheckButtonTemplate')
     check:SetSize(24, 24)
-    check:SetPoint('TOPLEFT', page, 'TOPLEFT', 16, y)
+    check:SetPoint('TOPLEFT', page, 'TOPLEFT', 32, y)
     check:SetScript('OnClick', function(self)
       RC.db.low[cat.key].on = self:GetChecked() and true or false
       RC.layout()
@@ -153,7 +170,7 @@ local function buildSettings(page)
     name:SetText(cat.label .. ': when I have')
     local edit = CreateFrame('EditBox', nil, page, 'InputBoxTemplate')
     edit:SetSize(36, 20)
-    edit:SetPoint('TOPLEFT', page, 'TOPLEFT', 196, y - 2)
+    edit:SetPoint('TOPLEFT', page, 'TOPLEFT', 212, y - 2)
     edit:SetAutoFocus(false)
     edit:SetNumeric(true)
     edit:SetMaxLetters(3)
@@ -168,7 +185,7 @@ local function buildSettings(page)
     local tail = page:CreateFontString(nil, 'OVERLAY', 'GameFontHighlight')
     tail:SetPoint('LEFT', edit, 'RIGHT', 8, 0)
     tail:SetText('or fewer left')
-    RC.ui.rows[cat.key] = { check = check, edit = edit }
+    RC.ui.rows[cat.key] = { check = check, edit = edit, name = name, tail = tail }
   end
   -- when the timers on the icons change colour
   local lead = page:CreateFontString(nil, 'OVERLAY', 'GameFontHighlight')

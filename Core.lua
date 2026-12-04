@@ -11,7 +11,7 @@
 local ADDON, RC = ...
 
 local SIZE, GAP = 36, 4
-local DEFAULTS = { when = 'instance', carriedOnly = false, perRow = 12, scale = 1, timerWarn = 5, hideInCombat = false, locked = true }
+local DEFAULTS = { when = 'instance', carriedOnly = false, perRow = 12, scale = 1, timerWarn = 5, hideInCombat = false, locked = true, remind = true }
 local bar, shell
 local buttons = {}
 local pending = false      -- the layout has to be redone when combat ends
@@ -109,9 +109,14 @@ end
 RC.wantShown = wantShown
 
 -- Does this icon need restocking, by the reminder of its group?
+-- The reminder of a group, when it is on: the group's own tick box, under the one tick box for all reminders.
+function RC.reminder(cat)
+  local low = RC.db.remind ~= false and RC.db.low[cat]
+  return low and low.on and low or nil
+end
 function RC.isLow(b)
-  local low = RC.db.low[b.item.cat]
-  return low ~= nil and low.on and b.have <= (tonumber(low.at) or 0) or false
+  local low = RC.reminder(b.item.cat)
+  return low ~= nil and b.have <= (tonumber(low.at) or 0)
 end
 
 -- Timers: how long the buff of each consumable still lasts on you.

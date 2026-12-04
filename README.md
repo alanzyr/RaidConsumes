@@ -16,7 +16,7 @@ Every class starts out with its own list. The list follows your talent tree when
 
 An icon also shows how long the buff of that consumable still lasts on you. The time turns orange when it is running out (under 5 minutes, or the number you set) and red in the last minute.
 
-For reminders you set a number per group: flasks, elixirs, food, potions and other. Outside raids the bar then shows only the icons that are down to that number or fewer, under the line "Running low - time to restock".
+For reminders you set a number per group: flasks, elixirs, food, potions and other. One tick box above the groups turns every reminder off at once; the groups keep their settings. Outside raids the bar then shows only the icons that are down to that number or fewer, under the line "Running low - time to restock".
 
 ![The reminder outside a raid](images/reminder.png)
 
