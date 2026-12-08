@@ -26,7 +26,9 @@ Rogues get one poison button on the bar. Left-click puts poison on the main hand
 
 Shamans get an imbue button on the bar that casts the weapon imbue you picked and shows the time left.
 
-Goblin Sapper Charge is only shown to characters with Engineering 205 or more.
+Goblin Sapper Charge is only shown to characters with Engineering 205 or more, and target dummies to characters with Engineering 85 or more.
+
+Thrown explosives are two icons: Dynamite (Dense Dynamite, SAF-T Clever Dynamite) and Grenade or bomb, the ones that also stun (Thorium Grenade, Iron Grenade, Dark Iron Bomb and their EZ-Thro versions). All seven jujus can be picked. None of these is on a class's starting list: tick them in the Consumables tab.
 
 ## Install
 
