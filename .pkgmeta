@@ -6,3 +6,8 @@ ignore:
   - images
   - tools
   - mockup
+
+# The notes shown with each file on CurseForge.
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
