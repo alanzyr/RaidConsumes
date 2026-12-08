@@ -123,7 +123,7 @@ local function layout()
   local name = spellName(button.imbue)
   if button.spell ~= name then button.spell = name; button:SetAttribute('spell', name) end
   frame:SetScale(tonumber(RC.db.scale) or 1)                         -- the size of the bar it sits on
-  frame:SetShown(RC.imbueSlot(RC.wantShown()) ~= nil)
+  frame:SetShown(RC.imbueSlot(RC.weaponHere()) ~= nil)
 end
 RC.imbueLayout = layout
 function RC.imbuePending() return pending end

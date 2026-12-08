@@ -199,7 +199,7 @@ local function layout()
     if e.id ~= e.want then e.id = e.want; e:SetAttribute('item', 'item:' .. e.id) end
   end
   frame:SetScale(tonumber(RC.db.scale) or 1)                         -- the size of the bar it sits on
-  local show = RC.poisonSlot(RC.wantShown()) ~= nil
+  local show = RC.poisonSlot(RC.weaponHere()) ~= nil
   if not show then list:Hide() end
   frame:SetShown(show)
 end

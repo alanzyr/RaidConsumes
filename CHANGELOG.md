@@ -1,5 +1,9 @@
 # Raid Consumes
 
+## 0.21.0
+
+- The rogue's poison button and the shaman's imbue button are now shown everywhere, not only in raids. The consumables still appear when you enter a raid. To have the button in raids only, as before, untick "Always show the poison or imbue button" in the settings, or type `/rcons weapon`.
+
 ## 0.20.0
 
 New consumables to pick in the Consumables tab. None of them is on a class's starting list, so tick the ones you want.

@@ -11,7 +11,7 @@
 local ADDON, RC = ...
 
 local SIZE, GAP = 36, 4
-local DEFAULTS = { when = 'instance', carriedOnly = false, perRow = 12, scale = 1, timerWarn = 5, hideInCombat = false, locked = true, remind = true }
+local DEFAULTS = { when = 'instance', carriedOnly = false, perRow = 12, scale = 1, timerWarn = 5, hideInCombat = false, locked = true, remind = true, weaponAlways = true }
 local bar, shell
 local buttons = {}
 local pending = false      -- the layout has to be redone when combat ends
@@ -107,6 +107,9 @@ local function wantShown()
   return ok and inside and kind == 'raid' or false
 end
 RC.wantShown = wantShown
+-- Is this a place for the rogue's poison button or the shaman's imbue button? Everywhere, unless that is turned off:
+-- then only where the whole bar belongs.
+function RC.weaponHere() return RC.db.weaponAlways ~= false or wantShown() end
 
 -- Does this icon need restocking, by the reminder of its group?
 -- The reminder of a group, when it is on: the group's own tick box, under the one tick box for all reminders.
@@ -253,6 +256,7 @@ local function layout()
   combatHide()
   local perRow = math.max(1, math.floor(tonumber(RC.db.perRow) or DEFAULTS.perRow))
   local shown, here = 0, wantShown()
+  local weaponHere, reminders = RC.weaponHere(), 0
   for i = 1, #buttons do
     local b = buttons[i]
     local on = onBar(b.item)
@@ -266,12 +270,14 @@ local function layout()
       b:SetPoint('TOPLEFT', bar, 'TOPLEFT', (shown % perRow) * (SIZE + GAP), -math.floor(shown / perRow) * (SIZE + GAP))
       b:Show()
       shown = shown + 1
+      reminders = reminders + 1
     else
       b:Hide()
     end
     -- a rogue's poison button or a shaman's imbue button has the cell right after the icon for oils and stones
-    local slot = b.item.key == 'oil' and weaponSlot(here)
+    local slot = b.item.key == 'oil' and weaponSlot(weaponHere)
     if slot then
+      if weaponSlot(false) then reminders = reminders + 1 end        -- it would be here as a reminder too
       slot:ClearAllPoints()
       slot:SetPoint('TOPLEFT', bar, 'TOPLEFT', (shown % perRow) * (SIZE + GAP), -math.floor(shown / perRow) * (SIZE + GAP))
       shown = shown + 1
@@ -280,7 +286,7 @@ local function layout()
   local cols, rows = math.min(math.max(shown, 1), perRow), math.max(1, math.ceil(shown / perRow))
   bar:SetSize(cols * (SIZE + GAP) - GAP, rows * (SIZE + GAP) - GAP)
   bar:SetScale(tonumber(RC.db.scale) or 1)
-  bar.note:SetShown(not here and shown > 0)                         -- the line above the icons: these are reminders
+  bar.note:SetShown(not here and reminders > 0)                     -- the line above the icons: these are reminders
   bar:SetShown(shown > 0)
   bar.mover:SetShown(RC.db.locked == false)
 end
@@ -437,6 +443,7 @@ local function help()
   say('/rcons when instance | group | always - inside a raid instance, in a raid group, or always (now: ' .. RC.db.when .. ')')
   say('/rcons row <number> - icons per row (now: ' .. RC.db.perRow .. ')')
   say('/rcons scale <number> - size of the bar, 1 is normal (now: ' .. RC.db.scale .. ')')
+  say('/rcons weapon - the poison or imbue button everywhere, or in raids only (now: ' .. (RC.db.weaponAlways ~= false and 'everywhere' or 'raids only') .. ')')
   say('/rcons combat - hide the bar while you are in combat, or keep it (now: ' .. (RC.db.hideInCombat and 'hidden' or 'kept') .. ')')
   say('/rcons lock - lock the bar where it is, or unlock it to drag it (now: ' .. (RC.db.locked and 'locked' or 'unlocked') .. ')')
   say('/rcons reset - back to the middle of the screen')
@@ -473,6 +480,9 @@ local function command(msg)
     RC.db.perRow = math.floor(tonumber(arg))
   elseif cmd == 'scale' and tonumber(arg) and tonumber(arg) >= 0.5 and tonumber(arg) <= 3 then
     RC.db.scale = tonumber(arg)
+  elseif cmd == 'weapon' then
+    RC.db.weaponAlways = RC.db.weaponAlways == false
+    say(RC.db.weaponAlways and 'The poison or imbue button is shown everywhere.' or 'The poison or imbue button is shown in raids only.')
   elseif cmd == 'combat' then
     RC.db.hideInCombat = not RC.db.hideInCombat
     say(RC.db.hideInCombat and 'The bar is hidden while you are in combat.' or 'The bar stays in combat.')

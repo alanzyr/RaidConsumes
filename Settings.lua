@@ -68,6 +68,7 @@ local function sync()
   RC.ui.timerWarn:SetText(tostring(RC.db.timerWarn))
   RC.ui.hideCombat:SetChecked(RC.db.hideInCombat == true)
   RC.ui.lock:SetChecked(RC.db.locked ~= false)
+  RC.ui.weaponAlways:SetChecked(RC.db.weaponAlways ~= false)
   local remind = RC.db.remind ~= false
   RC.ui.remind:SetChecked(remind)
   for i = 1, #RC.CATS do
@@ -232,6 +233,19 @@ local function buildSettings(page)
   lockText:SetPoint('LEFT', lock, 'RIGHT', 4, 0)
   lockText:SetText('Lock the bar (untick to drag it)')
   RC.ui.lock = lock
+
+  -- a rogue's poison button and a shaman's imbue button: there all the time, or with the rest of the bar in raids
+  local weapon = CreateFrame('CheckButton', nil, page, 'UICheckButtonTemplate')
+  weapon:SetSize(24, 24)
+  weapon:SetPoint('TOPLEFT', page, 'TOPLEFT', 16, -384)
+  weapon:SetScript('OnClick', function(self)
+    RC.db.weaponAlways = self:GetChecked() and true or false
+    RC.layout()
+  end)
+  local weaponText = page:CreateFontString(nil, 'OVERLAY', 'GameFontHighlight')
+  weaponText:SetPoint('LEFT', weapon, 'RIGHT', 4, 0)
+  weaponText:SetText('Always show the poison or imbue button')
+  RC.ui.weaponAlways = weapon
 
   local note = page:CreateFontString(nil, 'OVERLAY', 'GameFontDisableSmall')
   note:SetPoint('BOTTOMLEFT', page, 'BOTTOMLEFT', 18, 18)
