@@ -2,7 +2,7 @@
 
 ## 0.22.0
 
-- Shadow Oil is part of the "Weapon oil or stone" icon. It is first in the list, so a click uses it when you carry it together with another oil or stone.
+- Shadow Oil and Frost Oil are part of the "Weapon oil or stone" icon. They are first in the list, Shadow Oil before Frost Oil, so a click uses one of them when you carry it together with another oil or stone.
 
 ## 0.21.0
 
