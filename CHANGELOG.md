@@ -1,5 +1,9 @@
 # Raid Consumes
 
+## 0.22.0
+
+- Shadow Oil is part of the "Weapon oil or stone" icon. It is first in the list, so a click uses it when you carry it together with another oil or stone.
+
 ## 0.21.0
 
 - The rogue's poison button and the shaman's imbue button are now shown everywhere, not only in raids. The consumables still appear when you enter a raid. To have the button in raids only, as before, untick "Always show the poison or imbue button" in the settings, or type `/rcons weapon`.
