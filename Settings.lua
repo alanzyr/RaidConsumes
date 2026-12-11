@@ -66,6 +66,8 @@ local function sync()
   RC.ui.rowSlider:SetValue(perRow)
   RC.ui.rowLabel:SetText('Icons per row: ' .. perRow)
   RC.ui.timerWarn:SetText(tostring(RC.db.timerWarn))
+  RC.ui.hideBuffed:SetChecked(RC.db.hideBuffed == true)
+  RC.ui.showAt:SetText(tostring(RC.db.showAt))
   RC.ui.hideCombat:SetChecked(RC.db.hideInCombat == true)
   RC.ui.lock:SetChecked(RC.db.locked ~= false)
   RC.ui.weaponAlways:SetChecked(RC.db.weaponAlways ~= false)
@@ -211,10 +213,40 @@ local function buildSettings(page)
   after:SetText('minutes, red in the last one')
   RC.ui.timerWarn = warn
 
+  -- an icon whose buff is on you is off the bar, and back when the buff has this many minutes left
+  local buffed = CreateFrame('CheckButton', nil, page, 'UICheckButtonTemplate')
+  buffed:SetSize(24, 24)
+  buffed:SetPoint('TOPLEFT', page, 'TOPLEFT', 16, -332)
+  buffed:SetScript('OnClick', function(self)
+    RC.db.hideBuffed = self:GetChecked() and true or false
+    RC.layout()
+  end)
+  local buffedText = page:CreateFontString(nil, 'OVERLAY', 'GameFontHighlight')
+  buffedText:SetPoint('LEFT', buffed, 'RIGHT', 4, 0)
+  buffedText:SetText('Hide a buffed icon until')
+  local showAt = CreateFrame('EditBox', nil, page, 'InputBoxTemplate')
+  showAt:SetSize(36, 20)
+  showAt:SetPoint('LEFT', buffedText, 'RIGHT', 10, 0)
+  showAt:SetAutoFocus(false)
+  showAt:SetNumeric(true)
+  showAt:SetMaxLetters(3)
+  showAt:SetScript('OnTextChanged', function(self, byUser)
+    local n = tonumber(self:GetText())
+    if not byUser or not n or n == RC.db.showAt then return end
+    RC.db.showAt = n
+    RC.layout()
+  end)
+  showAt:SetScript('OnEnterPressed', function(self) self:ClearFocus() end)
+  showAt:SetScript('OnEscapePressed', function(self) self:SetText(tostring(RC.db.showAt)); self:ClearFocus() end)
+  local showAtTail = page:CreateFontString(nil, 'OVERLAY', 'GameFontHighlight')
+  showAtTail:SetPoint('LEFT', showAt, 'RIGHT', 8, 0)
+  showAtTail:SetText('minutes are left')
+  RC.ui.hideBuffed, RC.ui.showAt = buffed, showAt
+
   -- out of the way in a fight, for those who do not click consumables then
   local hide = CreateFrame('CheckButton', nil, page, 'UICheckButtonTemplate')
   hide:SetSize(24, 24)
-  hide:SetPoint('TOPLEFT', page, 'TOPLEFT', 16, -332)
+  hide:SetPoint('TOPLEFT', page, 'TOPLEFT', 16, -358)
   hide:SetScript('OnClick', function(self)
     RC.db.hideInCombat = self:GetChecked() and true or false
     RC.layout()
@@ -227,7 +259,7 @@ local function buildSettings(page)
   -- locked: the bar stays put. Unticked: a green cover lies over the bar, to drag it by
   local lock = CreateFrame('CheckButton', nil, page, 'UICheckButtonTemplate')
   lock:SetSize(24, 24)
-  lock:SetPoint('TOPLEFT', page, 'TOPLEFT', 16, -358)
+  lock:SetPoint('TOPLEFT', page, 'TOPLEFT', 16, -384)
   lock:SetScript('OnClick', function(self) RC.setLocked(self:GetChecked() and true or false) end)
   local lockText = page:CreateFontString(nil, 'OVERLAY', 'GameFontHighlight')
   lockText:SetPoint('LEFT', lock, 'RIGHT', 4, 0)
@@ -237,7 +269,7 @@ local function buildSettings(page)
   -- a rogue's poison button and a shaman's imbue button: there all the time, or with the rest of the bar in raids
   local weapon = CreateFrame('CheckButton', nil, page, 'UICheckButtonTemplate')
   weapon:SetSize(24, 24)
-  weapon:SetPoint('TOPLEFT', page, 'TOPLEFT', 16, -384)
+  weapon:SetPoint('TOPLEFT', page, 'TOPLEFT', 16, -410)
   weapon:SetScript('OnClick', function(self)
     RC.db.weaponAlways = self:GetChecked() and true or false
     RC.layout()

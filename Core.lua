@@ -11,7 +11,7 @@
 local ADDON, RC = ...
 
 local SIZE, GAP = 36, 4
-local DEFAULTS = { when = 'instance', carriedOnly = false, perRow = 12, scale = 1, timerWarn = 5, hideInCombat = false, locked = true, remind = true, weaponAlways = true }
+local DEFAULTS = { when = 'instance', carriedOnly = false, perRow = 12, scale = 1, timerWarn = 5, hideBuffed = false, showAt = 5, hideInCombat = false, locked = true, remind = true, weaponAlways = true }
 local bar, shell
 local buttons = {}
 local pending = false      -- the layout has to be redone when combat ends
@@ -167,6 +167,18 @@ local function drawTimer(b)
   else b.timer:SetTextColor(1, 1, 1) end
 end
 
+-- The setting "hide an icon while its buff is on you": is the buff of this icon on you with more than the chosen
+-- number of minutes left? Then the icon is off the bar until the buff is down to that.
+local function buffed(b)
+  if RC.db.hideBuffed ~= true or not b.ends then return false end
+  return b.ends - GetTime() > (tonumber(RC.db.showAt) or 0) * 60
+end
+-- has that changed for any icon since the bar was last laid out?
+local function buffedChanged()
+  for i = 1, #buttons do if buffed(buttons[i]) ~= (buttons[i].hid == true) then return true end end
+  return false
+end
+
 -- read your buffs again and give every icon the end of its buff: allowed in combat
 local function timers()
   readAuras()
@@ -197,6 +209,7 @@ function RC.tick(elapsed)
   if sinceTick < 1 then return end
   sinceTick = 0
   for i = 1, #buttons do if buttons[i].ends then drawTimer(buttons[i]) end end
+  if not pending and buffedChanged() then RC.layout() end            -- a buff is down to the minutes at which its icon returns
 end
 
 -- counts, colours and cooldowns: allowed in combat
@@ -265,6 +278,8 @@ local function layout()
     -- its reminder on that are down to the given number or fewer.
     local visible
     if here then visible = not RC.db.carriedOnly or b.have > 0 else visible = RC.isLow(b) end
+    b.hid = buffed(b)
+    if here and b.hid then visible = false end                       -- its buff is on you: back when it runs low
     if on and visible then
       b:ClearAllPoints()
       b:SetPoint('TOPLEFT', bar, 'TOPLEFT', (shown % perRow) * (SIZE + GAP), -math.floor(shown / perRow) * (SIZE + GAP))
@@ -444,6 +459,7 @@ local function help()
   say('/rcons row <number> - icons per row (now: ' .. RC.db.perRow .. ')')
   say('/rcons scale <number> - size of the bar, 1 is normal (now: ' .. RC.db.scale .. ')')
   say('/rcons weapon - the poison or imbue button everywhere, or in raids only (now: ' .. (RC.db.weaponAlways ~= false and 'everywhere' or 'raids only') .. ')')
+  say('/rcons buffed [minutes] - hide an icon while its buff is on you, until that many minutes are left (now: ' .. (RC.db.hideBuffed and RC.db.showAt .. ' minutes' or 'off') .. ')')
   say('/rcons combat - hide the bar while you are in combat, or keep it (now: ' .. (RC.db.hideInCombat and 'hidden' or 'kept') .. ')')
   say('/rcons lock - lock the bar where it is, or unlock it to drag it (now: ' .. (RC.db.locked and 'locked' or 'unlocked') .. ')')
   say('/rcons reset - back to the middle of the screen')
@@ -483,6 +499,11 @@ local function command(msg)
   elseif cmd == 'weapon' then
     RC.db.weaponAlways = RC.db.weaponAlways == false
     say(RC.db.weaponAlways and 'The poison or imbue button is shown everywhere.' or 'The poison or imbue button is shown in raids only.')
+  elseif cmd == 'buffed' then
+    if tonumber(arg) and tonumber(arg) >= 0 then RC.db.showAt = tonumber(arg); RC.db.hideBuffed = true
+    else RC.db.hideBuffed = not RC.db.hideBuffed end
+    say(RC.db.hideBuffed and 'An icon is hidden while its buff is on you, and is back when ' .. RC.db.showAt .. ' minutes are left.' or 'Icons stay on the bar while their buff is on you.')
+    if RC.syncSettings then RC.syncSettings() end
   elseif cmd == 'combat' then
     RC.db.hideInCombat = not RC.db.hideInCombat
     say(RC.db.hideInCombat and 'The bar is hidden while you are in combat.' or 'The bar stays in combat.')
@@ -537,7 +558,10 @@ events:SetScript('OnEvent', function(self, event, name)
     SlashCmdList.RAIDCONSUMES = command
     layout()
   elseif event == 'UNIT_AURA' then
-    if name == 'player' and bar then timers() end                    -- your buffs changed
+    if name == 'player' and bar then                                 -- your buffs changed
+      timers()
+      if buffedChanged() then layout() end
+    end
   elseif event == 'BAG_UPDATE_COOLDOWN' or event == 'GET_ITEM_INFO_RECEIVED' then
     if bar then refresh(); if RC.poisonRefresh then RC.poisonRefresh() end; if RC.imbueRefresh then RC.imbueRefresh() end end
   elseif event == 'PLAYER_REGEN_DISABLED' then

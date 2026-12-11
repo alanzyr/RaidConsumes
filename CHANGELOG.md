@@ -1,5 +1,10 @@
 # Raid Consumes
 
+## 0.23.0
+
+- New setting: "Hide a buffed icon until ... minutes are left". When it is ticked, the icon of a consumable leaves the bar once its buff is on you, and comes back when the buff has the number of minutes left that you typed in (5 to begin with). It is off until you tick it. `/rcons buffed` turns it on and off, `/rcons buffed 10` sets the minutes.
+- The game lets no clickable icon appear or disappear in combat, so an icon you use in a fight goes when the fight ends, and a buff that runs low in a fight gets its icon back when the fight ends.
+
 ## 0.22.0
 
 - Shadow Oil and Frost Oil are part of the "Weapon oil or stone" icon. They are first in the list, Shadow Oil before Frost Oil, so a click uses one of them when you carry it together with another oil or stone.

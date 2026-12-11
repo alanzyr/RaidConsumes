@@ -66,6 +66,7 @@ The bar is locked in place. To move it, untick "Lock the bar" on the Settings ta
 | `/rcons when instance \| group \| always` | Where the bar is shown: inside a raid instance, in a raid group, or always |
 | `/rcons row <number>` | Icons per row |
 | `/rcons scale <number>` | Size of the bar, 1 is normal |
+| `/rcons buffed [minutes]` | Hide an icon while its buff is on you, until that many minutes are left |
 | `/rcons combat` | Hide the bar while you are in combat, or keep it |
 | `/rcons lock` | Lock the bar where it is, or unlock it to drag it |
 | `/rcons reset` | Put the bar back in the middle of the screen |
@@ -78,6 +79,8 @@ The bar is locked in place. To move it, untick "Lock the bar" on the Settings ta
 ## Good to know
 
 In combat the numbers, colours and cooldowns keep updating, but the game does not let an addon show, hide or move clickable buttons then. Icons that appear, disappear or change item do so when combat ends.
+
+The Settings tab can hide the icon of a consumable while its buff is on you. The icon comes back when the buff has the number of minutes left that you choose.
 
 If you do not use consumables in a fight, the Settings tab has a tick box that hides the bar while you are in combat.
 
