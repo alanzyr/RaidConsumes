@@ -24,7 +24,7 @@ For reminders you set a number per group: flasks, elixirs, food, potions and oth
 
 Rogues get one poison button on the bar. Left-click puts poison on the main hand and right-click on the off hand, and the button shows the time left on each weapon. Hold the mouse over it for a list of poisons.
 
-Shamans get an imbue button on the bar that casts the weapon imbue you picked and shows the time left.
+Shamans get an imbue button on the bar that casts the weapon imbue you picked and shows the time left, and next to it a Water Shield button that casts Water Shield and shows how long the shield lasts. A tick box on the Imbue tab turns the Water Shield button off.
 
 The poison button and the imbue button are shown everywhere, so that you can keep your weapons up outside raids too; the consumables join them in a raid. A tick box in the settings puts them back to raids only.
 

@@ -150,6 +150,8 @@ local function readAuras()
   end
   if not hidden then auraEnds = seen end
 end
+-- the moment a buff on you runs out, by spell id, as last read; nil without it
+function RC.auraEnd(id) return auraEnds[id] end
 
 local function timeText(seconds)
   if seconds >= 6000 then return math.floor(seconds / 3600 + 0.5) .. 'h' end
@@ -264,6 +266,7 @@ local function layout()
   refresh()
   if RC.poisonLayout then RC.poisonLayout() end                      -- the rogue's poison button follows the same events
   if RC.imbueLayout then RC.imbueLayout() end                        -- and so does the shaman's imbue button
+  if RC.shieldLayout then RC.shieldLayout() end                      -- and the shaman's Water Shield button
   if inCombat() then pending = true; return end
   pending = false
   combatHide()
@@ -295,6 +298,13 @@ local function layout()
       if weaponSlot(false) then reminders = reminders + 1 end        -- it would be here as a reminder too
       slot:ClearAllPoints()
       slot:SetPoint('TOPLEFT', bar, 'TOPLEFT', (shown % perRow) * (SIZE + GAP), -math.floor(shown / perRow) * (SIZE + GAP))
+      shown = shown + 1
+    end
+    -- a shaman's Water Shield button has the cell after that
+    local shield = b.item.key == 'oil' and RC.shieldSlot and RC.shieldSlot(weaponHere)
+    if shield then
+      shield:ClearAllPoints()
+      shield:SetPoint('TOPLEFT', bar, 'TOPLEFT', (shown % perRow) * (SIZE + GAP), -math.floor(shown / perRow) * (SIZE + GAP))
       shown = shown + 1
     end
   end
@@ -447,6 +457,7 @@ local function create()
   for i = 1, #RC.ITEMS do buttons[i] = makeButton(i, RC.ITEMS[i]) end
   if RC.createPoisons then RC.createPoisons() end
   if RC.createImbue then RC.createImbue() end
+  if RC.createShield then RC.createShield() end
 end
 
 local function help()
@@ -560,6 +571,7 @@ events:SetScript('OnEvent', function(self, event, name)
   elseif event == 'UNIT_AURA' then
     if name == 'player' and bar then                                 -- your buffs changed
       timers()
+      if RC.shieldRefresh then RC.shieldRefresh() end
       if buffedChanged() then layout() end
     end
   elseif event == 'BAG_UPDATE_COOLDOWN' or event == 'GET_ITEM_INFO_RECEIVED' then
@@ -568,7 +580,7 @@ events:SetScript('OnEvent', function(self, event, name)
     -- combat begins with the bar unlocked: the mover steps aside so that the icons can be clicked, and comes back after
     if bar and RC.db.locked == false then RC.dragStop(); bar.mover:Hide(); pending = true end
   elseif event == 'PLAYER_REGEN_ENABLED' then
-    if pending or (RC.poisonPending and RC.poisonPending()) or (RC.imbuePending and RC.imbuePending()) then layout() end
+    if pending or (RC.poisonPending and RC.poisonPending()) or (RC.imbuePending and RC.imbuePending()) or (RC.shieldPending and RC.shieldPending()) then layout() end
   elseif TALENT_EVENTS[event] then
     -- talents or spells changed: look again which tree you are in
     if RC.updateSpec() then

@@ -5,6 +5,7 @@
 -- tick box that puts the kind on the bar for this character.
 -- Poisons: the rogue's poison button (see Poisons.lua): whether and where it is shown, and the poison of each weapon.
 -- Imbue: the shaman's imbue button (see Imbue.lua): whether and where it is shown, and the imbue it casts.
+--        Also the tick box for the shaman's Water Shield button (see Shield.lua).
 -- While the window is open the bar is shown wherever you are, so that a change can be seen. The window is the addon's
 -- own frame and is not a secure one, but the bar is: a change made in combat reaches the bar when combat ends.
 local ADDON, RC = ...
@@ -118,6 +119,8 @@ local function sync()
   local m, ms = RC.ui.imbue, RC.imbueSettings()
   m.on:SetChecked(ms.on)
   m.warn:SetText(tostring(ms.warn))
+  m.shield:SetChecked(RC.shieldSettings().on)
+  m.shield:SetShown(RC.class == 'SHAMAN'); m.shield.label:SetShown(RC.class == 'SHAMAN')   -- an option for shamans only
   for k = 1, #RC.IMBUES do
     local picked = ms.spell == RC.IMBUES[k].key
     m.picks[k].icon:SetAlpha(picked and 1 or 0.35)
@@ -509,6 +512,7 @@ local function buildImbue(page)
     local label = page:CreateFontString(nil, 'OVERLAY', 'GameFontHighlight')
     label:SetPoint('LEFT', check, 'RIGHT', 4, 0)
     label:SetText(text)
+    check.label = label
     return check
   end
   p.on = tick(-74, 'An imbue button on the bar, for my main hand', function(on) RC.setImbueOption('on', on) end)
@@ -516,6 +520,7 @@ local function buildImbue(page)
   how:SetPoint('TOPLEFT', page, 'TOPLEFT', 46, -100)
   how:SetWidth(WIDTH - 70); how:SetJustifyH('LEFT')
   how:SetText('It sits right after the icon for oils and stones, which can be on the weapon at the same time.')
+  p.shield = tick(-128, 'A Water Shield button on the bar', function(on) RC.setShieldOption('on', on) end)
 
   local lead = page:CreateFontString(nil, 'OVERLAY', 'GameFontHighlight')
   lead:SetPoint('TOPLEFT', page, 'TOPLEFT', 18, -170)

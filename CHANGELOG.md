@@ -1,5 +1,10 @@
 # Raid Consumes
 
+## 0.24.0
+
+- Shamans get a Water Shield button on the bar, in the cell after the imbue button. A click casts Water Shield, and the button shows how long the shield on you lasts: a red edge and a mark when you have none, orange in its last minute. It is shown where the imbue button is shown.
+- The tick box "A Water Shield button on the bar" on the Imbue tab turns it off. Only shamans see the tick box.
+
 ## 0.23.0
 
 - New setting: "Hide a buffed icon until ... minutes are left". When it is ticked, the icon of a consumable leaves the bar once its buff is on you, and comes back when the buff has the number of minutes left that you typed in (5 to begin with). It is off until you tick it. `/rcons buffed` turns it on and off, `/rcons buffed 10` sets the minutes.
