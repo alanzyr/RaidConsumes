@@ -54,9 +54,11 @@ Settings holds the size of the bar, the icons per row and the reminders. Consuma
 
 *Screenshots from the game, taken on a paladin: the line at the bottom of the last two says that this character does not get that button.*
 
-Left-click an icon to use the item. For weapon oils and stones, left-click is the main hand and right-click the off hand.
+Right-click an icon to use the item. For weapon oils and stones, left-click is the main hand and right-click the off hand.
 
-The bar is locked in place. To move it, untick "Lock the bar" on the Settings tab or type `/rcons lock`. A green cover then lies over the bar: drag it where you want the bar, and right-click it to lock the bar again.
+Shift-left-click an icon while the auction house is open to search it for that item.
+
+The bar is locked in place. To move it, hold Shift and drag an icon with the left button. Or untick "Lock the bar" on the Settings tab or type `/rcons lock`. A green cover then lies over the bar: drag it where you want the bar, and right-click it to lock the bar again.
 
 | Command | What it does |
 | --- | --- |

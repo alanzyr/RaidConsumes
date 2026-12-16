@@ -1,5 +1,15 @@
 # Raid Consumes
 
+## 0.25.0
+
+- A right-click on an icon now uses the item. A left-click no longer does, so a stray click does not drink a flask. Weapon oils and stones, the rogue's poison button and the shaman's imbue and Water Shield buttons are as before: left-click the main hand, right-click the off hand, or left-click to cast.
+- Shift-left-click an icon while the auction house is open to search it for that item: the sort you carry, or else the first of its kind. Outside a raid the bar shows what runs low, which is what you are there to buy.
+- Hold Shift and drag an icon with the left button to move the bar, also while it is locked. Not in combat.
+- Pick which item an icon shows and uses first: click it in the list on the Consumables tab (it turns gold; click again to undo). With Greater Strength picked, the strength icon shows it instead of Elixir of the Grizzly when you carry none, and uses it first when you carry both. Saved per character.
+- After an update a small window says what is new, until you press OK. `/rcons news` shows it again.
+- New kinds to tick on the Consumables tab: Potion of Demon Slaying, Potion of Beast Slaying, Potion of Elemental Purging, Oil of Immolation, and "Physical damage +1" (Elixir of Minor Force and Bogling Root on one icon).
+- Major Discolored Healing Potion is on the healing potion icon, after Major Healing Potion.
+
 ## 0.24.0
 
 - Shamans get a Water Shield button on the bar, in the cell after the imbue button. A click casts Water Shield, and the button shows how long the shield on you lasts: a red edge and a mark when you have none, orange in its last minute. It is shown where the imbue button is shown.

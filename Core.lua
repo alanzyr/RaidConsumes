@@ -1,6 +1,8 @@
 -- Raid Consumes: a bar of the consumables your class brings to a raid, with how many you carry and how long the buff
 -- of each still lasts. In a raid it shows all
--- of them; anywhere else only the ones you asked to be reminded of when they run low. Left-click an icon to use the item.
+-- of them; anywhere else only the ones you asked to be reminded of when they run low. Right-click an icon to use the item
+-- (what goes on a weapon: left-click the main hand, right-click the off hand). Shift-left-click an icon while the auction
+-- house is open to search it for that item.
 -- Which kinds of consumables are on the bar is chosen per character in the settings window.
 --
 -- The icons are the game's secure buttons, which is what lets a click use an item in combat. The price is that the game
@@ -50,6 +52,19 @@ function RC.kindOn(key)
   if spec then return spec.kinds[key] == true end
   local class = RC.CLASS_KINDS[RC.class or '']
   return class ~= nil and class[key] == true
+end
+
+-- The item of a kind that you picked to come first (on the Consumables tab): the icon shows it when you carry none of
+-- the kind, and a click uses it before the others when you carry it. nil without a pick.
+function RC.preferred(item)
+  local id = RC.char and RC.char.prefer and RC.char.prefer[item.key]
+  if id then for j = 1, #item.ids do if item.ids[j] == id then return id end end end
+  return nil
+end
+-- pick it, or take the pick away again with the same item
+function RC.setPreferred(key, id)
+  if RC.char.prefer[key] == id then RC.char.prefer[key] = nil else RC.char.prefer[key] = id end
+  RC.layout()
 end
 
 -- Your skill in a profession: a number, 0 when you do not have it, nil when the game gives no way to ask.
@@ -219,17 +234,19 @@ local function refresh()  local cdOf = (C_Container and C_Container.GetItemCoold
   for i = 1, #buttons do
     local b = buttons[i]
     if onBar(b.item) then
-      local total, known, first = 0, true, nil
+      local total, known, first, pref = 0, true, nil, RC.preferred(b.item)
       for j = 1, #b.item.ids do
         local n = itemCount(b.item.ids[j])
         if n == nil then known = false; break end
         b.each[j] = n
         total = total + n
-        if n > 0 and not first then first = b.item.ids[j] end
+        if n > 0 and (not first or b.item.ids[j] == pref) then first = b.item.ids[j] end
       end
       if known then
         b.have = total
-        b.want = first or b.item.ids[1]           -- the one a click should use: the first of them that you carry
+        -- the one a click should use: the one you picked when you carry it, else the first of them that you carry;
+        -- with none of them: the one you picked, else the first of the list
+        b.want = first or pref or b.item.ids[1]
         b.count:SetText(tostring(total))
         if total == 0 then b.count:SetTextColor(1, 0.3, 0.3) elseif RC.isLow(b) then b.count:SetTextColor(1, 0.6, 0.1) else b.count:SetTextColor(1, 1, 1) end
         b.icon:SetDesaturated(total == 0)
@@ -336,15 +353,15 @@ local function place()
   else bar:SetPoint('CENTER', UIParent, 'CENTER', 0, -180) end
 end
 
--- Moving the bar. A click on an icon uses the item, also a click that turns into a drag, so the icons themselves are
--- not what you drag. While the bar is unlocked a frame lies over it (the mover) that takes the mouse: dragging it moves
+-- Moving the bar. Hold Shift and drag an icon with the left button (a shift-left-click uses nothing). Or unlock the bar: While the bar is unlocked a frame lies over it (the mover) that takes the mouse: dragging it moves
 -- the bar, and no click gets through to the icons. Locked, the mover is gone and the bar stays where it is.
-function RC.dragStart()
-  if bar and RC.db.locked == false and not inCombat() then bar.moving = true; bar:StartMoving() end
+function RC.dragStart(shift)                                       -- shift: a shift-drag on an icon, which also moves a locked bar
+  if bar and (shift or RC.db.locked == false) and not inCombat() then bar.moving = true; bar:StartMoving() end
 end
 function RC.dragStop()
   if not (bar and bar.moving) then return end
   bar.moving = false
+  RC.lastDrag = GetTime and GetTime() or 0
   bar:StopMovingOrSizing()
   local p, _, rp, x, y = bar:GetPoint(1)
   RC.db.pos = { p, rp, x, y }
@@ -381,19 +398,67 @@ local function makeMover()
   return m
 end
 
+-- Search the auction house for the item of an icon: the one a click would use, so the sort you carry, or else the first
+-- of its kind. Both auction windows are tried: the one of the client of today and the Classic one. The search itself is
+-- no protected action, so it also works in combat. Returns true when a search was started.
+local lastSearch = 0
+function RC.searchAuction(b)
+  local now = GetTime and GetTime() or 0
+  if now - lastSearch < 0.3 then return false end                    -- one click can arrive twice: going down and coming up
+  lastSearch = now
+  local id, name = b.want or b.id, nil
+  for j = 1, #b.item.ids do if b.item.ids[j] == id then name = b.item.names[j] end end
+  local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo         -- the name in the language of the game
+  if type(info) == 'function' then
+    local ok, n = pcall(info, id)
+    if ok and type(n) == 'string' and n ~= '' and not isSecret(n) then name = n end
+  end
+  if not name then return false end
+  local new = AuctionHouseFrame
+  if new and new.IsShown and new:IsShown() and new.SearchBar then
+    local ok = pcall(function()
+      new.SearchBar.SearchBox:SetText(name)
+      new.SearchBar:StartSearch()
+    end)
+    if ok then return true end
+  end
+  local old = AuctionFrame
+  if old and old.IsShown and old:IsShown() and BrowseName then
+    local ok = pcall(function()
+      if AuctionFrameTab1 and AuctionFrameTab1.Click and AuctionFrameBrowse and not AuctionFrameBrowse:IsShown() then AuctionFrameTab1:Click() end
+      BrowseName:SetText(name)
+      if AuctionFrameBrowse_Search then AuctionFrameBrowse_Search() elseif BrowseSearchButton then BrowseSearchButton:Click() end
+    end)
+    if ok then return true end
+  end
+  say('Open the auction house first. A shift-left-click on an icon then searches it for ' .. name .. '.')
+  return false
+end
+
 local function makeButton(i, item)
   local b = CreateFrame('Button', 'RaidConsumesButton' .. i, bar, 'SecureActionButtonTemplate')
   b.item, b.id, b.want, b.have, b.each = item, item.ids[1], item.ids[1], 0, {}
   b:SetSize(SIZE, SIZE)
   -- up and down both: the client picks the one its "cast on key down" setting asks for
   b:RegisterForClicks('AnyUp', 'AnyDown')
-  b:SetAttribute('type1', 'item')                                    -- the left button; a right-click uses nothing...
+  b:SetAttribute('type2', 'item')                                    -- the right button uses the item; a left-click uses nothing...
   b:SetAttribute('item', 'item:' .. b.id)
   if item.hand then                                                  -- ...except on what goes on a weapon:
-    b:SetAttribute('type2', 'item')
+    b:SetAttribute('type1', 'item')
     b:SetAttribute('target-slot', 16)                                -- left-click the main hand,
     b:SetAttribute('target-slot2', 17)                               -- right-click the off hand
   end
+  -- a shift-left-click uses nothing on any icon (a kind of click the game does not know): it searches the auction house
+  b:SetAttribute('shift-type1', 'rcsearch')
+  b:SetScript('PostClick', function(self, mouse, down)
+    if mouse ~= 'LeftButton' or down or not (IsShiftKeyDown and IsShiftKeyDown()) then return end
+    if bar.moving or (GetTime and GetTime() or 0) - (RC.lastDrag or -1) < 0.3 then return end   -- that was a drag, not a click
+    RC.searchAuction(self)
+  end)
+  -- hold Shift and drag an icon with the left button: the bar moves, locked or not (not in combat)
+  b:RegisterForDrag('LeftButton')
+  b:SetScript('OnDragStart', function() if IsShiftKeyDown and IsShiftKeyDown() then RC.dragStart(true) end end)
+  b:SetScript('OnDragStop', function() RC.dragStop() end)
 
   local edge = b:CreateTexture(nil, 'BACKGROUND')
   edge:SetColorTexture(0, 0, 0, 0.85); edge:SetPoint('TOPLEFT', b, 'TOPLEFT', -1, 1); edge:SetPoint('BOTTOMRIGHT', b, 'BOTTOMRIGHT', 1, -1)
@@ -422,7 +487,9 @@ local function makeButton(i, item)
         if (self.each[j] or 0) > 0 or self.have == 0 then GameTooltip:AddLine((self.each[j] or 0) .. ' x ' .. self.item.names[j], 1, 1, 1) end
       end
     end
-    if self.item.hand then GameTooltip:AddLine('Left-click: main hand. Right-click: off hand.', 0.6, 0.6, 0.6) end
+    GameTooltip:AddLine(self.item.hand and 'Left-click: main hand. Right-click: off hand.' or 'Right-click: use it.', 0.6, 0.6, 0.6)
+    GameTooltip:AddLine('Shift-left-click: search the auction house for it.', 0.6, 0.6, 0.6)
+    GameTooltip:AddLine('Shift-left-drag: move the bar.', 0.6, 0.6, 0.6)
     GameTooltip:Show()
   end)
   b:SetScript('OnLeave', function() if GameTooltip then GameTooltip:Hide() end end)
@@ -474,6 +541,7 @@ local function help()
   say('/rcons combat - hide the bar while you are in combat, or keep it (now: ' .. (RC.db.hideInCombat and 'hidden' or 'kept') .. ')')
   say('/rcons lock - lock the bar where it is, or unlock it to drag it (now: ' .. (RC.db.locked and 'locked' or 'unlocked') .. ')')
   say('/rcons reset - back to the middle of the screen')
+  say('/rcons news - what is new in this version')
   say('Rogues: the weapon button on the bar has the Poisons tab in the settings window. Shamans: the Imbue tab.')
 end
 
@@ -486,6 +554,7 @@ local function command(msg)
     for _, line in ipairs(RC.specReport()) do say(line) end
     return layout()
   end
+  if cmd == 'news' then return RC.showNews() end
   if cmd == 'minimap' then RC.db.minimap = RC.db.minimap == false; return RC.updateMinimapButton() end
   if cmd == 'lock' or cmd == 'unlock' then
     local lock = cmd == 'lock' and not RC.db.locked                  -- /rcons lock goes back and forth, /rcons unlock unlocks
@@ -537,6 +606,7 @@ events:SetScript('OnEvent', function(self, event, name)
   if event == 'ADDON_LOADED' then
     if name ~= ADDON then return end
     RaidConsumesDB = type(RaidConsumesDB) == 'table' and RaidConsumesDB or {}
+    RC.wasInstalled = next(RaidConsumesDB) ~= nil                    -- saved settings: not a first install
     RaidConsumesCharDB = type(RaidConsumesCharDB) == 'table' and RaidConsumesCharDB or {}
     RC.db, RC.char = RaidConsumesDB, RaidConsumesCharDB
     RC.db.all = nil                                                  -- the setting of version 0.1
@@ -549,6 +619,7 @@ events:SetScript('OnEvent', function(self, event, name)
       RC.db.low[cat.key] = low
     end
     if type(RC.char.kinds) ~= 'table' then RC.char.kinds = {} end
+    if type(RC.char.prefer) ~= 'table' then RC.char.prefer = {} end
     -- icons hidden with Ctrl-right-click in versions before 0.7 are kinds that are off now
     if type(RC.db.hidden) == 'table' then
       for key, off in pairs(RC.db.hidden) do if off and RC.char.kinds[key] == nil then RC.char.kinds[key] = false end end
@@ -568,6 +639,7 @@ events:SetScript('OnEvent', function(self, event, name)
     SLASH_RAIDCONSUMES1, SLASH_RAIDCONSUMES2 = '/rcons', '/raidconsumes'
     SlashCmdList.RAIDCONSUMES = command
     layout()
+    if RC.newsCheck then RC.newsCheck() end
   elseif event == 'UNIT_AURA' then
     if name == 'player' and bar then                                 -- your buffs changed
       timers()

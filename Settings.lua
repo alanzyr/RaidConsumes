@@ -92,10 +92,17 @@ local function sync()
     row.check:SetChecked(allowed and RC.kindOn(item.key))
     row.check:SetEnabled(allowed)
     row.name:SetTextColor(allowed and 1 or 0.5, allowed and 1 or 0.5, allowed and 1 or 0.5)
-    row.icon:SetTexture(RC.itemIcon(item.ids[1]))
+    local pref = RC.preferred(item)
+    row.icon:SetTexture(RC.itemIcon(pref or item.ids[1]))
     for j = 1, #item.ids do
       local line = RC.ui.items[item.ids[j]]
-      if line then line.icon:SetTexture(RC.itemIcon(item.ids[j])) end
+      if line then
+        line.icon:SetTexture(RC.itemIcon(item.ids[j]))
+        -- the one picked to come first: in gold, with a mark
+        local picked = pref == item.ids[j]
+        line.name:SetText(item.names[j] .. (picked and '  (first)' or ''))
+        if picked then line.name:SetTextColor(1, 0.82, 0) else line.name:SetTextColor(0.5, 0.5, 0.5) end
+      end
     end
   end
   RC.ui.spec:SetText(RC.specLabel())
@@ -290,7 +297,7 @@ end
 local function buildConsumables(page)
   local head = page:CreateFontString(nil, 'OVERLAY', 'GameFontNormal')
   head:SetPoint('TOPLEFT', page, 'TOPLEFT', 18, -76)
-  head:SetText('Tick what goes on the bar for this character')
+  head:SetText('Tick what goes on the bar. Click an item to put it first.')
   local inBags = page:CreateFontString(nil, 'OVERLAY', 'GameFontNormalSmall')
   inBags:SetPoint('TOPRIGHT', page, 'TOPRIGHT', -44, -78)
   inBags:SetText('In bags')
@@ -316,7 +323,7 @@ local function buildConsumables(page)
           if not GameTooltip then return end
           GameTooltip:SetOwner(self, 'ANCHOR_RIGHT')
           GameTooltip:SetText(item.label, 1, 0.82, 0)
-          GameTooltip:AddLine(#item.ids > 1 and 'One icon on the bar. A click uses the first of these that you carry.' or 'One icon on the bar.', 1, 1, 1, true)
+          GameTooltip:AddLine(#item.ids > 1 and 'One icon on the bar. A right-click uses the first of these that you carry.' or 'One icon on the bar.', 1, 1, 1, true)
           if RC.onPoisonButtons(item) then GameTooltip:AddLine('On the poison button of the bar, not an icon of its own. See the Poisons tab.', 1, 0.6, 0.1, true)
           elseif item.hand then GameTooltip:AddLine('Left-click: main hand. Right-click: off hand.', 1, 1, 1) end
           if item.prof then
@@ -346,6 +353,23 @@ local function buildConsumables(page)
             local number = list:CreateFontString(nil, 'OVERLAY', 'GameFontHighlightSmall')
             number:SetPoint('TOPRIGHT', list, 'TOPLEFT', width, -at - 2)
             RC.ui.items[item.ids[j]] = { icon = small, name = text, count = number }
+            -- with more than one item: a click on a line picks the one the icon shows and uses first
+            if #item.ids > 1 then
+              local id = item.ids[j]
+              local pick = CreateFrame('Button', nil, list)
+              pick:SetPoint('TOPLEFT', list, 'TOPLEFT', ROW + 20, -at)
+              pick:SetSize(width - ROW - 60, SUB)
+              pick:SetScript('OnClick', function() RC.setPreferred(item.key, id); sync() end)
+              pick:SetScript('OnEnter', function(self)
+                if not GameTooltip then return end
+                GameTooltip:SetOwner(self, 'ANCHOR_RIGHT')
+                GameTooltip:SetText(item.names[j], 1, 0.82, 0)
+                GameTooltip:AddLine('Click: the icon shows this one when you carry none, and uses it first when you carry it. Click again to undo.', 1, 1, 1, true)
+                GameTooltip:Show()
+              end)
+              pick:SetScript('OnLeave', function() if GameTooltip then GameTooltip:Hide() end end)
+              RC.ui.items[id].pick = pick
+            end
             at = at + SUB
           end
           at = at + 4
