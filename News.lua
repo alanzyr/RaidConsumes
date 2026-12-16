@@ -4,8 +4,9 @@
 local ADDON, RC = ...
 
 RC.NEWS = {
-  version = '0.25.0',
+  version = '0.26.0',
   lines = {
+    'The food icon follows Well Fed, whatever food gave it, and is off the bar while you are Well Fed.',
     'Right-click an icon to use it. A left-click no longer does. Weapon oils, poisons and imbues work as before.',
     'Shift-left-click an icon while the auction house is open to search for that item.',
     'Hold Shift and drag an icon with the left button to move the bar.',

@@ -1,5 +1,10 @@
 # Raid Consumes
 
+## 0.26.0
+
+- The food icon follows the Well Fed buff by its name, so its timer shows for any food, also one the addon does not list.
+- The food icon is off the bar while you are Well Fed and comes back when the buff is gone. With "Hide a buffed icon until" ticked it comes back at the minutes chosen there, like the other icons.
+
 ## 0.25.0
 
 - A right-click on an icon now uses the item. A left-click no longer does, so a stray click does not drink a flask. Weapon oils and stones, the rogue's poison button and the shaman's imbue and Water Shield buttons are as before: left-click the main hand, right-click the off hand, or left-click to cast.

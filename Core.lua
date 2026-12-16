@@ -141,30 +141,34 @@ end
 -- auraEnds: for each buff on you, by spell id, the moment it runs out (on the game's clock, GetTime). It is read when
 -- your buffs change; between readings the timers count down by themselves, also in combat. If the game hides the
 -- buffs (as the Forever client may in combat) the last reading is kept.
-local auraEnds = {}
+-- wellFed: the moment the buff named "Well Fed" runs out, whatever food gave it: the food icon follows that buff by
+-- its name, since every food has a spell of its own and the list of them is never whole.
+local auraEnds, wellFed = {}, nil
 local function readAuras()
-  local seen, hidden = {}, false
-  local function note(id, ends)
+  local seen, hidden, fed = {}, false, nil
+  local function note(id, ends, name)
     if isSecret(id) or isSecret(ends) then hidden = true
     elseif type(id) == 'number' and type(ends) == 'number' then seen[id] = ends end
+    if type(name) == 'string' and not isSecret(name) and name == 'Well Fed' and type(ends) == 'number' and not isSecret(ends) then fed = ends end
   end
   if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
     for i = 1, 80 do
       local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, 'player', i, 'HELPFUL')
       if not ok or type(aura) ~= 'table' then break end
-      note(aura.spellId, aura.expirationTime)
+      note(aura.spellId, aura.expirationTime, aura.name)
     end
   elseif UnitBuff then                                               -- the older way: name, icon, count, type, duration, end, ..., spell id
     for i = 1, 80 do
       local r = { pcall(UnitBuff, 'player', i) }
       if not r[1] or r[2] == nil then break end
-      note(r[11], r[7])
+      note(r[11], r[7], r[2])
     end
   else
     return
   end
-  if not hidden then auraEnds = seen end
+  if not hidden then auraEnds, wellFed = seen, fed end
 end
+function RC.wellFed() return wellFed end
 -- the moment a buff on you runs out, by spell id, as last read; nil without it
 function RC.auraEnd(id) return auraEnds[id] end
 
@@ -186,8 +190,10 @@ end
 
 -- The setting "hide an icon while its buff is on you": is the buff of this icon on you with more than the chosen
 -- number of minutes left? Then the icon is off the bar until the buff is down to that.
+-- The food icon is off the bar while you are Well Fed, with or without that setting: without it, until the buff is gone.
 local function buffed(b)
-  if RC.db.hideBuffed ~= true or not b.ends then return false end
+  if not b.ends then return false end
+  if RC.db.hideBuffed ~= true then return b.item.key == 'food' and wellFed ~= nil and b.ends > GetTime() end
   return b.ends - GetTime() > (tonumber(RC.db.showAt) or 0) * 60
 end
 -- has that changed for any icon since the bar was last laid out?
@@ -207,6 +213,7 @@ local function timers()
         local e = auraEnds[id]
         if e and e > 0 and (not ends or e > ends) then ends = e end
       end
+      if b.item.key == 'food' and wellFed and wellFed > 0 and (not ends or wellFed > ends) then ends = wellFed end
       -- oils and stones are not a buff on you but on your weapon. Not for rogues and shamans: there the weapon also
       -- holds a poison or an imbue, and the game does not say which of the two a time belongs to.
       if b.item.key == 'oil' and RC.class ~= 'ROGUE' and RC.class ~= 'SHAMAN' and type(GetWeaponEnchantInfo) == 'function' then
