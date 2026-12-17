@@ -340,8 +340,10 @@ function RC.createPoisons()
   end)
   local events = CreateFrame('Frame')
   for _, e in ipairs({ 'UNIT_INVENTORY_CHANGED', 'PLAYER_EQUIPMENT_CHANGED', 'PLAYER_REGEN_DISABLED' }) do pcall(events.RegisterEvent, events, e) end
-  events:SetScript('OnEvent', function(_, event)
+  events:SetScript('OnEvent', function(_, event, unit)
     -- the last moment at which the list can still be closed: in combat it would stay open
-    if event == 'PLAYER_REGEN_DISABLED' then list:Hide() else refresh() end
+    if event == 'PLAYER_REGEN_DISABLED' then list:Hide()
+    -- in a raid the game tells of everybody's gear: only your own counts, and not more often than the bar allows
+    elseif event ~= 'UNIT_INVENTORY_CHANGED' or unit == nil or unit == 'player' then RC.soon('poison', refresh) end
   end)
 end

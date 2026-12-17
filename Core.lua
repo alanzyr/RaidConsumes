@@ -23,14 +23,20 @@ local function say(msg) if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage
 local function isSecret(v) return issecretvalue ~= nil and issecretvalue(v) or false end
 local function inCombat() return InCombatLockdown ~= nil and InCombatLockdown() or false end
 
--- how many of the item are in your bags; nil when the game does not say
+-- how many of the item are in your bags; nil when the game does not say. The game is asked once for each item and
+-- the answer is kept until the game says that the bags changed (RC.bagsChanged): the icons are redrawn for many
+-- reasons, a buff, a cooldown, a change of gear, and none of those changes what you carry.
+local counted = {}
 local function itemCount(id)
+  local have = counted[id]
+  if have ~= nil then return have end
   local f = (C_Item and C_Item.GetItemCount) or GetItemCount
   if type(f) ~= 'function' then return nil end
   local ok, n = pcall(f, id)
-  if ok and type(n) == 'number' and not isSecret(n) then return n end
+  if ok and type(n) == 'number' and not isSecret(n) then counted[id] = n; return n end
   return nil
 end
+function RC.bagsChanged() counted = {} end
 
 RC.itemCount = itemCount
 
@@ -226,9 +232,38 @@ local function timers()
   end
 end
 
+-- The game can tell of the same thing many times a second: your buffs change with every proc, in a raid somebody's
+-- gear changes all the time, and any addon that asks for an item makes the game answer to all of them. Each kind of
+-- work is therefore done at most once in RC.throttle seconds: at once when it was not done lately, or else a moment
+-- later, once, however often it was asked for in between.
+RC.throttle = 0.2
+local lastRun, due = {}, {}
+function RC.soon(kind, fn)
+  local now, gap = GetTime(), tonumber(RC.throttle) or 0
+  if gap <= 0 or not lastRun[kind] or now - lastRun[kind] >= gap or now < lastRun[kind] then lastRun[kind] = now; due[kind] = nil; fn()
+  else due[kind] = fn end
+end
+local function flush()
+  local now, gap = GetTime(), tonumber(RC.throttle) or 0
+  for kind, fn in pairs(due) do
+    if now - (lastRun[kind] or 0) >= gap or now < (lastRun[kind] or 0) then due[kind] = nil; lastRun[kind] = now; fn() end
+  end
+end
+-- is this item one of the addon's? The game tells every addon when it has read up on any item at all.
+local ours
+local function isOurs(id)
+  if type(id) ~= 'number' then return true end                       -- the game did not say which: take it
+  if not ours then
+    ours = {}
+    for i = 1, #RC.ITEMS do for _, v in ipairs(RC.ITEMS[i].ids) do ours[v] = true end end
+  end
+  return ours[id] == true
+end
+
 -- once a second: the timers count down
 local sinceTick = 0
 function RC.tick(elapsed)
+  if next(due) then flush() end
   sinceTick = sinceTick + (elapsed or 0)
   if sinceTick < 1 then return end
   sinceTick = 0
@@ -340,7 +375,7 @@ local function layout()
   bar.mover:SetShown(RC.db.locked == false)
 end
 
-RC.layout = function() layout() end
+RC.layout = function() RC.bagsChanged(); layout() end
 
 -- Put a kind of consumable on the bar or take it off, for this character.
 function RC.setKind(key, on)
@@ -640,7 +675,7 @@ events:SetScript('OnEvent', function(self, event, name)
     end
     RC.updateSpec()
     create()
-    for _, e in ipairs({ 'PLAYER_ENTERING_WORLD', 'ZONE_CHANGED_NEW_AREA', 'GROUP_ROSTER_UPDATE', 'BAG_UPDATE_DELAYED',
+    for _, e in ipairs({ 'PLAYER_ENTERING_WORLD', 'ZONE_CHANGED_NEW_AREA', 'GROUP_ROSTER_UPDATE', 'BAG_UPDATE', 'BAG_UPDATE_DELAYED',
       'BAG_UPDATE_COOLDOWN', 'GET_ITEM_INFO_RECEIVED', 'PLAYER_REGEN_ENABLED', 'PLAYER_REGEN_DISABLED', 'SKILL_LINES_CHANGED', 'UNIT_AURA',
       'CHARACTER_POINTS_CHANGED', 'PLAYER_TALENT_UPDATE', 'ACTIVE_TALENT_GROUP_CHANGED', 'TRAIT_CONFIG_UPDATED', 'SPELLS_CHANGED' }) do pcall(self.RegisterEvent, self, e) end
     SLASH_RAIDCONSUMES1, SLASH_RAIDCONSUMES2 = '/rcons', '/raidconsumes'
@@ -649,16 +684,21 @@ events:SetScript('OnEvent', function(self, event, name)
     if RC.newsCheck then RC.newsCheck() end
   elseif event == 'UNIT_AURA' then
     if name == 'player' and bar then                                 -- your buffs changed
-      timers()
-      if RC.shieldRefresh then RC.shieldRefresh() end
-      if buffedChanged() then layout() end
+      RC.soon('aura', function()
+        timers()
+        if RC.shieldRefresh then RC.shieldRefresh() end
+        if buffedChanged() then layout() end
+      end)
     end
   elseif event == 'BAG_UPDATE_COOLDOWN' or event == 'GET_ITEM_INFO_RECEIVED' then
-    if bar then refresh(); if RC.poisonRefresh then RC.poisonRefresh() end; if RC.imbueRefresh then RC.imbueRefresh() end end
+    if bar and (event ~= 'GET_ITEM_INFO_RECEIVED' or isOurs(name)) then
+      RC.soon('refresh', function() refresh(); if RC.poisonRefresh then RC.poisonRefresh() end; if RC.imbueRefresh then RC.imbueRefresh() end end)
+    end
   elseif event == 'PLAYER_REGEN_DISABLED' then
     -- combat begins with the bar unlocked: the mover steps aside so that the icons can be clicked, and comes back after
     if bar and RC.db.locked == false then RC.dragStop(); bar.mover:Hide(); pending = true end
   elseif event == 'PLAYER_REGEN_ENABLED' then
+    RC.bagsChanged()
     if pending or (RC.poisonPending and RC.poisonPending()) or (RC.imbuePending and RC.imbuePending()) or (RC.shieldPending and RC.shieldPending()) then layout() end
   elseif TALENT_EVENTS[event] then
     -- talents or spells changed: look again which tree you are in
@@ -666,7 +706,10 @@ events:SetScript('OnEvent', function(self, event, name)
       layout()
       if RC.syncSettings then RC.syncSettings() end
     end
+  elseif event == 'BAG_UPDATE' then
+    RC.bagsChanged()                                                 -- the redraw follows with BAG_UPDATE_DELAYED
   else
-    layout()
+    RC.bagsChanged()
+    RC.soon('layout', layout)
   end
 end)

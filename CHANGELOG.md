@@ -1,5 +1,12 @@
 # Raid Consumes
 
+## 0.27.0
+
+- The bags are counted only when the game says they changed. Before, every item of the bar was counted again for each buff, cooldown and change of gear.
+- Fewer frame spikes. The bar counted your bags and read your buffs again every time the game told of a change, which in a raid is many times a second. It now does each of those at most five times a second.
+- The rogue's poison button and the shaman's imbue button no longer react when somebody else in the raid changes gear, only when you do.
+- The bar no longer reacts when the game reads up on items that are not on it, as it does all the time for other addons.
+
 ## 0.26.0
 
 - The food icon follows the Well Fed buff by its name, so its timer shows for any food, also one the addon does not list.
